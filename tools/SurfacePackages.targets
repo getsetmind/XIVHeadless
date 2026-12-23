@@ -1,0 +1,6 @@
+<Project>
+  <!-- Keep the private launcher build on the serviced .NET 10 line. -->
+  <ItemGroup>
+    <PackageVersion Update="System.Collections.Immutable;System.Drawing.Common;System.Text.Encodings.Web;System.Threading.Channels;System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+</Project>

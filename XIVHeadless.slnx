@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Plugin/XIVHeadless.csproj" />
+  <Project Path="src/Observer/Observer.csproj" />
+  <Project Path="tests/Tests.csproj" />
+  <Project Path="tests/Graphics/Graphics.csproj" />
+</Solution>

@@ -1,0 +1,11 @@
+{
+  "Name": "XIVHeadless",
+  "Author": "Garume",
+  "InternalName": "XIVHeadless",
+  "AssemblyVersion": "0.1.0.0",
+  "DalamudApiLevel": 15,
+  "LoadRequiredState": 1,
+  "ApplicableVersion": "any",
+  "Punchline": "Observe a local game session without reading pixels.",
+  "Description": "Framework-based world snapshots for the local observer. /xivheadless off restores a temporary 3D pause. No automatic mode changes on load."
+}

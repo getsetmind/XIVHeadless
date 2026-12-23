@@ -1,0 +1,26 @@
+bin/
+obj/
+out/
+artifacts/
+.vs/
+*.user
+*.jsonl
+*.ndjson
+
+# Local trials, launcher settings and diagnostic output
+.env
+.env.*
+*.log
+*.dmp
+*.mdmp
+*.pdb
+*.dll
+*.exe
+*.zip
+*.pfx
+*.key
+trial.json
+launcherConfigV3.json
+dalamudConfig.json
+Profile/
+Client/

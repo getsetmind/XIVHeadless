@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>XIVHeadless · 観測</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <svg
+        viewBox="0 0 32 32"
+        aria-hidden="true"
+        width="29"
+        height="29"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="M16 2 29 9v14l-13 7L3 23V9Z M3 9l13 7 13-7 M16 16v14 M9.5 5.5l13 7v7" />
+      </svg>
+      <strong>XIVHeadless</strong><span id="connection" role="status">接続中</span>
+      <span class="spacer"></span><span id="render">描画情報なし</span><span id="clock">--:--:--</span>
+    </header>
+    <main>
+      <section id="workspace" aria-label="地図と観測履歴">
+        <div class="bar">
+          <div class="area">
+            <h1 id="territory">現在地を確認中</h1>
+            <div id="coordinates">—</div>
+          </div>
+          <div class="group">
+            <button id="plan" aria-pressed="true">平面</button
+            ><button id="tilt" aria-pressed="false">立体</button>
+          </div>
+          <button id="minus" aria-label="縮小">−</button><button id="plus" aria-label="拡大">＋</button>
+        </div>
+        <div id="stage">
+          <canvas
+            id="radar"
+            aria-label="周囲の対象と歩行可能な地形。立体表示ではドラッグで回転します。"
+          ></canvas>
+          <div id="empty">ゲームからのデータを待っています</div>
+          <div id="mapnote"></div>
+          <div id="dialog" hidden></div>
+        </div>
+        <div class="scrubber">
+          <button id="hold">一時停止</button><span id="elapsed">現在</span>
+          <input id="history" type="range" min="0" max="1" value="1" aria-label="表示時点" />
+          <button id="live" disabled>最新へ</button>
+        </div>
+        <div id="events" aria-label="変化の履歴"></div>
+      </section>
+      <aside>
+        <section id="vitals">
+          <div class="line">
+            <h2 id="job">プレイヤー</h2>
+            <span class="spacer"></span><span id="condition">—</span>
+          </div>
+          <div class="meter">
+            <span>HP</span><progress id="hp" aria-label="HP" max="1" value="0"></progress><b id="hptext">—</b>
+          </div>
+          <div class="meter">
+            <span>MP</span><progress id="mp" aria-label="MP" max="1" value="0"></progress><b id="mptext">—</b>
+          </div>
+          <div id="cast"></div>
+          <div id="party"></div>
+          <div class="line meta"><span>移動</span><span id="nav">—</span></div>
+          <div class="line meta"><span>ターゲット</span><span id="target">—</span></div>
+          <div class="line meta"><span>所持品の空き</span><span id="slots">—</span></div>
+          <details id="more">
+            <summary id="counts">クエスト・FATE</summary>
+            <div id="detail"></div>
+          </details>
+          <details id="drawing" hidden>
+            <summary id="draw-title">描画の統計</summary>
+            <div class="line meta"><span>ウィンドウ</span><span id="visible">—</span></div>
+            <div class="line meta"><span>Present</span><span id="presents">—</span></div>
+            <div class="line meta"><span>Draw 転送</span><span id="forwardedDraws">—</span></div>
+            <div class="line meta"><span>Draw 省略</span><span id="skippedDraws">—</span></div>
+            <div class="line meta"><span>Dispatch 省略</span><span id="skippedDispatches">—</span></div>
+            <div class="line meta"><span>クリアなどの省略</span><span id="skippedClears">—</span></div>
+          </details>
+          <div id="degraded" role="status"></div>
+        </section>
+        <section class="actors">
+          <div class="line">
+            <h2>周囲の対象</h2>
+            <span id="count"></span><span class="spacer"></span><span class="muted">100y 以内</span>
+          </div>
+          <input
+            id="filter"
+            type="search"
+            placeholder="名前・種類で検索"
+            aria-label="名前・種類で検索"
+            autocomplete="off"
+          />
+          <div id="list"></div>
+        </section>
+        <footer><span id="timing">—</span><span id="pid">—</span></footer>
+      </aside>
+    </main>
+  </body>
+</html>

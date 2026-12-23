@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ECommonsPath Condition="'$(ECommonsPath)'==''">$(APPDATA)/XIVLauncher/installedPlugins/Lifestream/2.6.0.13/ECommons.dll</ECommonsPath>
+    <DefineConstants Condition="Exists('$(ECommonsPath)')">$(DefineConstants);TRIAL_CHARACTER_SELECTION</DefineConstants>
+    <DalamudDir Condition="'$(DALAMUD_HOME)'!=''">$(DALAMUD_HOME)</DalamudDir>
+    <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Dalamud;FFXIVClientStructs;InteropGenerator.Runtime;Lumina;Lumina.Excel;TerraFX.Interop.Windows">
+      <HintPath>$(DalamudDir)/%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="ECommons" Condition="Exists('$(ECommonsPath)')" HintPath="$(ECommonsPath)" Private="false" />
+    <None Include="$(ECommonsPath)" Link="ECommons.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(ECommonsPath)')" />
+    <None Update="XIVHeadless.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="VerifyTrialHelper" BeforeTargets="ResolveReferences" Condition="Exists('$(ECommonsPath)')">
+    <GetFileHash Files="$(ECommonsPath)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="LocalHelper" />
+    </GetFileHash>
+    <Error Condition="'%(LocalHelper.FileHash)' != '108ED23C8EF4B59BE23B7782B7A71119A2759D0981D4B4CE2D6A8974D3B51CB1'"
+           Text="The optional lobby helper changed. Review it or build with -p:ECommonsPath=disabled." />
+  </Target>
+</Project>

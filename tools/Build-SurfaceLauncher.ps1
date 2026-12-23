@@ -1,0 +1,40 @@
+#requires -Version 7
+[CmdletBinding()]
+param()
+$ErrorActionPreference='Stop'
+$root = Split-Path $PSScriptRoot
+$source = Join-Path $root 'artifacts/FFXIVQuickLauncher-windowless'
+$dest = Join-Path $root 'artifacts/SurfaceLauncher'
+$pin = '7caafa6066a9312eb661682efbb0ebfec015d8af'
+if (!(Test-Path -LiteralPath $source)) {
+    git init -q $source
+    if ($LASTEXITCODE) {throw 'Could not create build folder'}
+    git -C $source fetch --depth 1 --no-tags https://github.com/goatcorp/FFXIVQuickLauncher.git $pin
+    if ($LASTEXITCODE) {throw 'Source download failed'}
+    git -C $source checkout -q --detach FETCH_HEAD
+    if ($LASTEXITCODE) {throw 'Could not prepare checkout'}
+}
+if ((git -C $source rev-parse HEAD) -ne $pin -or (git -C $source status --porcelain)) {throw 'Unverified launcher checkout'}
+$settings = "$source/src/XIVLauncher/Settings/ILauncherSettingsV3.cs"
+if (!(Select-String -LiteralPath $settings -SimpleMatch 'AdditionalInjectorArgs' -Quiet)) {throw 'Window wait option missing'}
+$common = @('-c','Release','--source','https://api.nuget.org/v3/index.json','--nologo','-v:q',
+    "-p:CustomAfterMicrosoftCommonTargets=$PSScriptRoot/SurfacePackages.targets",'-p:WarningsAsErrors=NU1903%3BNU1904')
+Push-Location "$source/src"
+try {
+    dotnet build 'XIVLauncher.PatchInstaller/XIVLauncher.PatchInstaller.csproj' @common
+    if ($LASTEXITCODE) {throw 'Failed to build upstream dependencies'}
+    dotnet publish 'XIVLauncher/XIVLauncher.csproj' @common -r win-x64 --self-contained -p:RuntimeFrameworkVersion=10.0.16 -o $dest
+    if ($LASTEXITCODE) {throw 'Failed to publish isolated launcher'}
+    if (git status --porcelain) {throw 'Upstream checkout was modified'}
+} finally { Pop-Location }
+$manifest=Get-Content -LiteralPath "$dest/XIVLauncher.deps.json" -Raw | ConvertFrom-Json -AsHashtable
+if (!($manifest.libraries.Keys -match '^runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10\.0\.16$')) {
+    throw 'Unexpected runtime version'
+}
+$items = @('XIVLauncher.exe','XIVLauncher.dll','XIVLauncher.Common.Windows.dll','XIVLauncher.Common.dll','System.Text.Json.dll','coreclr.dll')
+$files = foreach ($name in $items) {
+    $item = Get-Item -LiteralPath "$dest/$name"
+    [pscustomobject]@{Name=$name; SHA256=(Get-FileHash -LiteralPath $item.FullName).Hash}
+}
+@{commit=$pin; files=$files} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dest/build-info.json" -Encoding utf8NoBOM
+Write-Host "Built upstream launcher $pin in $dest"

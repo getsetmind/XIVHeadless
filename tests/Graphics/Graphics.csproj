@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>XIVHeadless.RenderTest</AssemblyName>
+    <DalamudDir Condition="'$(DALAMUD_HOME)'!=''">$(DALAMUD_HOME)</DalamudDir>
+    <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Plugin/ActiveDevice.cs" Link="ActiveDevice.cs" />
+    <Compile Include="../../src/Plugin/TrialDisplay.cs" Link="TrialDisplay.cs" />
+    <Reference Include="TerraFX.Interop.Windows" HintPath="$(DalamudDir)/TerraFX.Interop.Windows.dll" />
+  </ItemGroup>
+</Project>
