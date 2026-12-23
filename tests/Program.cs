@@ -6,6 +6,12 @@ void Check(bool valid, string name)
     if (!valid) throw new Exception(name);
     count++;
 }
+const string exitPrompt = "Log out and exit?\nConfirm action.";
+Check(TrialShutdown.Matches("Log out and exit? Confirm action.", exitPrompt), "shutdown allows formatting only");
+Check(!TrialShutdown.Matches("Cancel queue, log out and exit? Confirm action.", exitPrompt), "do not drop a queue");
+Check(!TrialShutdown.Matches("Exit?", exitPrompt), "do not accept generic exit");
+Check(!TrialShutdown.Matches(exitPrompt + " Also change settings?", exitPrompt), "do not accept an extended prompt");
+Check(!TrialShutdown.Matches(" ", "\t\n"), "missing localized prompt");
 var proof = new SurfaceReport(1, 1, 1280, 720, 1, 1, 0, 120);
 var render = new DrawStats("warp", false, 134, 10, 0, 0, 0);
 var verified = new Graphics("normal", false, false, 0, null, ActiveAdapter: "1414:008C", Draw: render, Surface: proof);

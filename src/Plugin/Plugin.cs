@@ -183,29 +183,61 @@ public sealed class Plugin : IDalamudPlugin
         });
     }
 
-    private unsafe Reply ExitWindowless()
+    private int exitPending;
+    private async Task<Reply> ExitWindowless(CancellationToken token)
     {
-        if (blocked || !KnownLayout || !trial.Enabled || !GraphicsStatus().Windowless ||
-            Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") != "composition")
-            return new(false, "Only a verified windowless trial can be closed.", null);
-        if (client.IsLoggedIn && !CanPause())
-            return new(false, "Wait for normal gameplay before requesting exit.", null);
-        var ui = FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance();
-        if (ui == null || ui->ShouldExitGame) return new(false, "Game is not ready or already exiting.", null);
-        Restore();
-        ui->ExitGame();
-        return new(true, null, null, "Requested game shutdown.");
+        if (Interlocked.Exchange(ref exitPending, 1) != 0)
+            return new(false, "A shutdown request is already pending.", null);
+        try
+        {
+            ulong player = 0;
+            uint area = 0;
+            var until = Environment.TickCount64 + 5000;
+            while (Environment.TickCount64 < until)
+            {
+                var result = await framework.RunOnFrameworkThread<Reply?>(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (disposed || blocked || !KnownLayout || !trial.Enabled || !GraphicsStatus().Windowless ||
+                        Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") != "composition" ||
+                        Environment.TickCount64 >= until)
+                        return new(false, "Only a verified windowless trial can be closed.", null);
+                    if (player != 0)
+                    {
+                        if (!CanPause() || objects.LocalPlayer?.GameObjectId != player || client.TerritoryType != area)
+                            return new(false, "Game state changed. No confirmation sent.", null);
+                        return lobby.ConfirmShutdown();
+                    }
+                    if (client.IsLoggedIn)
+                    {
+                        if (!CanPause() || !condition[ConditionFlag.NormalConditions] ||
+                            condition.AnyExcept(ConditionFlag.NormalConditions) || objects.LocalPlayer is not { } current ||
+                            current.GameObjectId == 0)
+                            return new(false, "Wait for idle gameplay before exiting.", null);
+                        player = current.GameObjectId;
+                        area = client.TerritoryType;
+                    }
+                    else if (objects.LocalPlayer != null)
+                        return new(false, "Game is changing state.", null);
+                    return lobby.BeginShutdown(client.IsLoggedIn);
+                });
+                if (result != null) return result;
+                await Task.Delay(200, token);
+            }
+            return new(false, "No matching logout prompt. Nothing confirmed.", null);
+        }
+        finally { Interlocked.Exchange(ref exitPending, 0); }
     }
 
     private Task<Reply> HandlePipe(int command, CancellationToken token)
     {
+        if (command == Wire.ExitWindowless) return ExitWindowless(token);
         return framework.RunOnFrameworkThread(() =>
         {
             token.ThrowIfCancellationRequested();
             if (disposed) return new Reply(false, "stopped", null);
             try
             {
-                if (command == Wire.ExitWindowless) return ExitWindowless();
                 var error = SetMode(command);
                 return new Reply(error == null, error, sampler.Read(frame, GraphicsStatus()));
             }

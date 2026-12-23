@@ -181,6 +181,46 @@ internal sealed unsafe class TrialLobby(IGameGui gui, IDataManager data)
             Stop("Login confirmation not acknowledged.");
     }
 
+    // Only the standard in-world shutdown dialog is eligible for confirmation.
+    // No input for application windows, queue cancellations or other prompts.
+    internal Reply? BeginShutdown(bool inWorld)
+    {
+        var ui = UIModule.Instance();
+        if (ui == null || ui->ShouldExitGame || Visible("SelectYesno") != null || Visible("SelectOk") != null ||
+            Visible("Dialogue") != null || Visible("Error") != null || Visible("NowLoading") != null ||
+            Visible("LobbyWKT") != null || Visible("TitleConnect") != null)
+            return Stop("Another action or dialog is pending. Nothing requested.");
+        if (!inWorld)
+        {
+            if (Visible("_TitleMenu") == null && Visible("_CharaSelectListMenu") == null)
+                return Stop("Wait for the title or character selection menu.");
+            ui->ExitGame();
+            return new(true, null, null, "Requested exit from the lobby.");
+        }
+        // Use the native logout flow so the server sees a normal logout.
+        // The caller cannot supply commands, arguments or arbitrary text.
+        using var request = new FFXIVClientStructs.FFXIV.Client.System.String.Utf8String("/shutdown");
+        ui->ProcessChatBoxEntry(&request, 0, false);
+        return null;
+    }
+
+    internal Reply? ConfirmShutdown()
+    {
+        if (Visible("SelectOk") != null || Visible("Dialogue") != null || Visible("Error") != null ||
+            Visible("NowLoading") != null) return Stop("Unexpected dialog. No confirmation sent.");
+        var dialog = (AddonSelectYesno*)Visible("SelectYesno");
+        if (dialog == null || dialog->PromptText == null) return null;
+        var prompt = SeString.Parse(dialog->PromptText->NodeText.StringPtr).TextValue;
+        var ordinary = data.GetExcelSheet<Addon>().GetRowOrDefault(116);
+        if (ordinary == null || !TrialShutdown.Matches(prompt, ordinary.Value.Text.ExtractText()))
+            return Stop("Not the standard logout and exit prompt. No confirmation sent.");
+        var yes = dialog->YesButton;
+        if (yes == null || !yes->IsEnabled || !Enabled((AtkResNode*)yes->OwnerNode)) return null;
+        return Activate((AtkResNode*)yes->OwnerNode)
+            ? new(true, null, null, "Requested normal logout and game exit.")
+            : Stop("Shutdown confirmation not acknowledged.");
+    }
+
     internal Reply Step(LobbyRequest request, string name)
     {
         if (!Wire.IsCharacterName(name)) return Stop("Invalid character name.");
