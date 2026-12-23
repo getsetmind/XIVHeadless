@@ -20,6 +20,7 @@ internal static class JoinWorldTests
             var menu = input with { Dialogs = [new("_TitleMenu", [])] };
             var list = input with { Dialogs = [new("_CharaSelectListMenu", [])] };
             var prompt = input with { Dialogs = [new("SelectYesno", []), new("_CharaSelectListMenu", [])] };
+            var notice = list with { Dialogs = [new("SelectOk", []), new("_CharaSelectListMenu", []), new("CharaSelect", [])] };
             var queued = input with { Dialogs = [new("LobbyWKT", [])] };
             var world = input with
             {
@@ -32,7 +33,7 @@ internal static class JoinWorldTests
                 "dialog" => [prompt, prompt],
                 "changed" => [list, list],
                 "reload" or "unverified" => [menu, menu],
-                _ => [input, input, menu, menu, list, list, list, prompt, prompt, queued, queued,
+                _ => [input, input, menu, menu, list, list, list, prompt, prompt, notice, notice, queued, queued,
                     input with { Phase = "loading", Dialogs = [] }, world, world]
             };
             var server = Wire.Listen(pid, (command, _) =>

@@ -62,4 +62,33 @@ catch { $rejected = $_.Exception.Message -like 'Refusing to replace a nonempty*'
 if (!$rejected -or $restored -cne (Get-Content -LiteralPath $path -Raw)) {throw 'Unexpected changes to existing registrations.'}
 & "$PSScriptRoot/Enable-TrialPlugins.ps1" -Trial $trial -McpDll $mcp
 Assert-PluginEntries (Get-Content -LiteralPath $path -Raw) 2
-Write-Host 'Trial profile creation, metadata order, empty-profile recovery and preservation checks passed.'
+$bundle = New-Item -Type Directory "$trial/source"
+Set-Content -LiteralPath "$bundle/vnavmesh.dll" -Value 'navigation fixture'
+Set-Content -LiteralPath "$bundle/unrelated.json" -Value '{}'
+@{InternalName='vnavmesh';DalamudApiLevel=15;AssemblyVersion='1.0.0.0'} |
+    ConvertTo-Json | Set-Content -LiteralPath "$bundle/vnavmesh.json"
+$grid = 'ffxiv_fst_f1_twn_f1t1_level_f1t1__test.navmesh'
+Set-Content -LiteralPath "$bundle/$grid" -Value 'test mesh'
+Set-Content -LiteralPath "$bundle/elsewhere.navmesh" -Value 'ignore'
+$navArgs = @{Trial=$trial; Source=$bundle.FullName; Cache=$bundle.FullName}
+& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
+$meshes = @(Get-ChildItem -LiteralPath "$trial/Profile/pluginConfigs/vnavmesh/meshcache" -File)
+if ($meshes.Count -ne 1 -or $meshes[0].Name -ne $grid) {throw 'Unexpected navigation cache contents.'}
+$withNavigation = Get-Content -LiteralPath $path -Raw
+Assert-PluginEntries $withNavigation 3
+if ((Test-Path "$trial/Addons/vnavmesh/1.0.0.0/unrelated.json") -or
+    ($withNavigation | ConvertFrom-Json).Unrelated.number -ne 23) { throw 'Unexpected navigation package contents or settings changes.' }
+& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
+if ($withNavigation -cne (Get-Content -LiteralPath $path -Raw)) {throw 'Duplicate navigation registration.'}
+$wrapped = $withNavigation | ConvertFrom-Json -AsHashtable
+$wrapped.DevPluginLoadLocations = @{'$values'=$wrapped.DevPluginLoadLocations}
+$wrapped.DefaultProfile.Plugins = @{'$values'=$wrapped.DefaultProfile.Plugins}
+$wrapped | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
+$before = (Get-FileHash -LiteralPath $path).Hash
+& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
+Set-Content -LiteralPath "$bundle/vnavmesh.dll" -Value 'changed navigation fixture'
+$rejected = $false
+try { & "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs }
+catch { $rejected = $_.Exception.Message -like 'A different or incomplete*' }
+if (!$rejected -or (Get-FileHash -LiteralPath $path).Hash -ne $before) {throw 'Replaced an existing navigation package.'}
+Write-Host 'Trial profile creation, metadata order, recovery, navigation registration and preservation checks passed.'

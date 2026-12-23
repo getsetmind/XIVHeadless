@@ -1,5 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <DalamudDir Condition="'$(DALAMUD_HOME)'!=''">$(DALAMUD_HOME)</DalamudDir>
+    <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
+    <DefineConstants Condition="Exists('$(DalamudDir)/Lumina.dll')">$(DefineConstants);TEST_DIALOG_TEXT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(DalamudDir)/Lumina.dll')">
+    <Compile Include="../src/Plugin/DialogText.cs" Link="DialogText.cs" />
+    <Reference Include="Lumina" HintPath="$(DalamudDir)/Lumina.dll" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Include="../src/Observer/Terrain.cs" Link="Terrain.cs" />
     <Compile Include="../src/Observer/DrawCheck.cs" Link="DrawCheck.cs" />

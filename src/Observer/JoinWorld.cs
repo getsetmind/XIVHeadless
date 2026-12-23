@@ -29,6 +29,12 @@ internal sealed class JoinWorld
         if (w.Phase is not "title" || w.LobbyScreen is "loading" or "login-wait" or "connecting") return null;
         if (w.Missing.Any(s => s.StartsWith("dialog.", StringComparison.Ordinal)))
             throw new InvalidOperationException("Incomplete lobby snapshot. Nothing requested.");
+        // A queued login can temporarily show SelectOk on the character list.
+        // Wait for it to disappear on its own. Never dismiss it or resubmit login.
+        if (last == EntryAction.Confirm && w.LobbyScreen == "character-select" &&
+            w.Dialogs.Any(d => d.Addon == "SelectOk") &&
+            w.Dialogs.All(d => d.Addon is "SelectOk" or "_CharaSelectListMenu" or "CharaSelect"))
+            return null;
         if (w.Dialogs.Any(d => d.Addon is "SelectOk" or "Dialogue" or "Error" or "TitleDCWorldMap"))
             throw new InvalidOperationException("A game dialog requires manual review.");
         if (w.Dialogs.Any(d => d.Addon == "SelectYesno"))
@@ -63,7 +69,8 @@ internal sealed class JoinWorld
             var result = await Wire.Query(pid, Wire.Snapshot, stop);
             if (result is not { Ok: true, World: { } w }) throw new InvalidOperationException(result.Error ?? "No world data.");
             if (w.Frame < lastFrame) throw new InvalidOperationException("The game plugin reloaded. Check current state.");
-            var state = (w.LobbyScreen ?? w.Phase) + (w.Dialogs.Any(d => d.Addon == "SelectYesno") ? " (prompt)" : "");
+            var state = (w.LobbyScreen ?? w.Phase) + (w.Dialogs.Any(d => d.Addon == "SelectYesno") ? " (prompt)" :
+                w.Dialogs.Any(d => d.Addon == "SelectOk") ? " (notice)" : "");
             if (state != previous)
             {
                 Console.WriteLine($"Lobby: {state}");

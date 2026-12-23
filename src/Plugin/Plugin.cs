@@ -24,6 +24,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly Sampler sampler;
     private readonly TrialDisplay trial;
     private readonly TrialLobby lobby;
+    private readonly TrialInn inn;
     private readonly RenderLease lease = new();
     private readonly CancellationTokenSource stop = new();
     private readonly Task listener;
@@ -51,6 +52,7 @@ public sealed class Plugin : IDalamudPlugin
         this.log = log;
         trial = new TrialDisplay(() => pi.UiBuilder.DeviceHandle, () => pi.UiBuilder.WindowHandlePtr);
         lobby = new TrialLobby(gui, data);
+        inn = new TrialInn(pi, gui, data, objects, targets, log);
         sampler = new(client, condition, objects, targets, party, gui, data, pi,
             new ContextReader(inventory, fates, data), KnownLayout);
         provider = pi.GetIpcProvider<object>("XIVHeadless.MCP.Snapshot");
@@ -86,6 +88,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (disposed) return;
         frame++;
+        if (inn.Walking) inn.Observe(client.IsLoggedIn && client.TerritoryType == 132 && CanPause());
         try
         {
             var now = Environment.TickCount64;
@@ -160,6 +163,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private Task<Reply> HandleLobby(LobbyRequest request, string name, CancellationToken token)
     {
+        if (request == LobbyRequest.ExitWarp) return ExitTrial(token, name);
         return framework.RunOnFrameworkThread(() =>
         {
             token.ThrowIfCancellationRequested();
@@ -167,6 +171,18 @@ public sealed class Plugin : IDalamudPlugin
                 return new Reply(false, "Verified test device required.", null);
             if (Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") == "composition" && !GraphicsStatus().Windowless)
                 return new Reply(false, "No live windowless surface. No lobby action taken.", null);
+            if (Wire.IsInn((int)request))
+            {
+                if (!client.IsLoggedIn || client.TerritoryType != 132 || objects.LocalPlayer?.Name.TextValue != name ||
+                    !GraphicsStatus().Windowless || condition[ConditionFlag.InCombat] ||
+                    condition[ConditionFlag.BetweenAreas] || condition[ConditionFlag.BetweenAreas51])
+                    return new(false, "Expected the named character in windowless New Gridania.", null);
+                if (request is LobbyRequest.InnWalk or LobbyRequest.InnInteract &&
+                    (!CanPause() || !condition[ConditionFlag.NormalConditions] ||
+                     condition.AnyExcept(ConditionFlag.NormalConditions)))
+                    return new(false, "Wait for idle gameplay before moving or interacting.", null);
+                return inn.Step(request);
+            }
             if (client.IsLoggedIn && objects.LocalPlayer is { } player)
             {
                 if (player.Name.TextValue == name)
@@ -184,7 +200,21 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     private int exitPending;
-    private async Task<Reply> ExitWindowless(CancellationToken token)
+    private bool IsExitTarget(string? ordinaryPlayer)
+    {
+        if (disposed || blocked || !KnownLayout || !trial.Enabled) return false;
+        var graphics = GraphicsStatus();
+        if (ordinaryPlayer == null)
+            return graphics.Windowless && Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") == "composition";
+        var original = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "XIVHeadless", "Trial", "Client", "game", "ffxiv_dx11.exe");
+        return string.Equals(Environment.ProcessPath, original, StringComparison.OrdinalIgnoreCase) &&
+            string.IsNullOrEmpty(Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE")) &&
+            graphics is { Draw.Backend: "warp", ActiveAdapter: "1414:008C", Surface: null } &&
+            client.IsLoggedIn && objects.LocalPlayer?.Name.TextValue == ordinaryPlayer;
+    }
+
+    private async Task<Reply> ExitTrial(CancellationToken token, string? ordinaryPlayer = null)
     {
         if (Interlocked.Exchange(ref exitPending, 1) != 0)
             return new(false, "A shutdown request is already pending.", null);
@@ -198,10 +228,8 @@ public sealed class Plugin : IDalamudPlugin
                 var result = await framework.RunOnFrameworkThread<Reply?>(() =>
                 {
                     token.ThrowIfCancellationRequested();
-                    if (disposed || blocked || !KnownLayout || !trial.Enabled || !GraphicsStatus().Windowless ||
-                        Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") != "composition" ||
-                        Environment.TickCount64 >= until)
-                        return new(false, "Only a verified windowless trial can be closed.", null);
+                    if (Environment.TickCount64 >= until || !IsExitTarget(ordinaryPlayer))
+                        return new(false, "Trial, player or timing check failed. No action taken.", null);
                     if (player != 0)
                     {
                         if (!CanPause() || objects.LocalPlayer?.GameObjectId != player || client.TerritoryType != area)
@@ -231,7 +259,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private Task<Reply> HandlePipe(int command, CancellationToken token)
     {
-        if (command == Wire.ExitWindowless) return ExitWindowless(token);
+        if (command == Wire.ExitWindowless) return ExitTrial(token);
         return framework.RunOnFrameworkThread(() =>
         {
             token.ThrowIfCancellationRequested();
@@ -258,6 +286,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         disposed = true;
         framework.Update -= Update;
+        if (framework.IsInFrameworkUpdateThread) inn.Observe(false);
         stop.Cancel();
         trial.Show();
         if (framework.IsInFrameworkUpdateThread || framework.IsFrameworkUnloading) Restore();

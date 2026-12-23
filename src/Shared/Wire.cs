@@ -6,15 +6,20 @@ namespace XIVHeadless;
 
 // Foreground 'join' sends an exact stage to guard against a changing game
 // screen between the snapshot and dispatch. Manual 'enter' requests one step.
-internal enum LobbyRequest { Single = -100, Start = -101, Select = -102, Choose = -103, Confirm = -104, Verify = -105 }
+internal enum LobbyRequest
+{
+    Single = -100, Start = -101, Select = -102, Choose = -103, Confirm = -104, Verify = -105, ExitWarp = -106,
+    InnWalk = -107, InnStop = -108, InnInteract = -109, InnTalk = -110, InnEnter = -111
+}
 
 internal static class Wire
 {
-    // Four-byte command whitelist. Only the dedicated character selector
-    // accepts data: a single, strictly bounded character display name.
+    // Four-byte command whitelist. Only dedicated character commands
+    // accept data: a single, strictly bounded character display name.
     public const int Enter = (int)LobbyRequest.Single;
     public const int ExitWindowless = -200;
-    private static bool IsLobby(int value) => value is >= (int)LobbyRequest.Verify and <= Enter;
+    internal static bool IsInn(int value) => value is >= (int)LobbyRequest.InnEnter and <= (int)LobbyRequest.InnWalk;
+    private static bool IsLobby(int value) => value is >= (int)LobbyRequest.InnEnter and <= Enter;
     public static bool IsCharacterName(string? name)
     {
         if (name == null || name.Length is < 5 or > 21) return false;
@@ -90,7 +95,7 @@ internal static class Wire
                 int command = BinaryPrimitives.ReadInt32LittleEndian(header);
                 // Very slow software-rendered frames can stall framework callbacks.
                 // Keep the shorter deadline for lobby actions and incomplete packets.
-                if (command is Snapshot or Restore or ExitWindowless or (int)LobbyRequest.Verify || IsBlank(command) ||
+                if (IsInn(command) || command is Snapshot or Restore or ExitWindowless or (int)LobbyRequest.ExitWarp or (int)LobbyRequest.Verify || IsBlank(command) ||
                     command is > 0 and <= RenderLease.MaxSeconds || HoldOperation(command) != 0)
                     timeout.CancelAfter(6000);
                 Reply value = new(false, "invalid command", null);

@@ -1,0 +1,26 @@
+[
+  {
+    "round": 1,
+    "mode": "blank",
+    "backend": "warp",
+    "adapter": "1414:008C",
+    "hidden": false,
+    "windowless": true,
+    "territoryId": 179,
+    "maxGameWindows": 0,
+    "observedMainWindow": false,
+    "positionChanged": false,
+    "elapsed": 46.19,
+    "samples": 25,
+    "frames": 833,
+    "presents": 834,
+    "surfaceFrames": 825,
+    "frameworkHz": 18.03,
+    "processCores": 0.888,
+    "endWorkingSetMiB": 4690.1,
+    "forwardedDraws": 0,
+    "skippedDraws": 207666,
+    "nearby": 9,
+    "missing": 0
+  }
+]

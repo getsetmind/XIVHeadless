@@ -22,6 +22,8 @@ try
         xh [--pid PID] off                release our 3D flag and show our hidden window
         xh [--pid PID] verify-null        require the active NULL device in a live world
         xh --pid PID verify-surface       verify in-world composition without a game HWND
+        xh --pid PID inn STEP "First Last"  one Gridania trial step: walk, stop, interact, talk, enter
+        xh --pid PID exit-warp "First Last"  log the named player out of the default WARP trial
         xh --pid PID exit-windowless      request normal exit of a windowless trial
         xh [--pid PID] watch [SECONDS]    stream JSON lines (5 Hz)
         xh [--pid PID] serve [PORT]       loopback observer (default 17351)
@@ -53,6 +55,33 @@ try
         int? holdSeconds = args.Length == 1 ? null : int.Parse(args[1]);
         if (holdSeconds is <= 0) throw new ArgumentException("Duration must be positive");
         await Hold.Run(pid, holdSeconds, stop.Token);
+        return 0;
+    }
+    if (args is ["inn", var action, var visitor])
+    {
+        if (!explicitSession || !Wire.IsCharacterName(visitor))
+            throw new ArgumentException("Specify the windowless game PID and character.");
+        var request = action switch
+        {
+            "walk" => LobbyRequest.InnWalk,
+            "stop" => LobbyRequest.InnStop,
+            "interact" => LobbyRequest.InnInteract,
+            "talk" => LobbyRequest.InnTalk,
+            "enter" => LobbyRequest.InnEnter,
+            _ => throw new ArgumentException("Use walk, stop, interact, talk or enter.")
+        };
+        var result = await Wire.Query(pid, (int)request, stop.Token, visitor);
+        if (!result.Ok) throw new InvalidOperationException(result.Error ?? "Inn step refused.");
+        Console.WriteLine(result.Step);
+        return 0;
+    }
+    if (args is ["exit-warp", var expected])
+    {
+        if (!explicitSession || !Wire.IsCharacterName(expected))
+            throw new ArgumentException("Specify the default trial PID and character.");
+        var result = await Wire.Query(pid, (int)LobbyRequest.ExitWarp, stop.Token, expected);
+        if (!result.Ok) throw new InvalidOperationException(result.Error ?? "Exit refused.");
+        Console.WriteLine(result.Step);
         return 0;
     }
     if (args is ["enter" or "join" or "verify-player", var name])

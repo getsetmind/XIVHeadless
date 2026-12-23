@@ -140,7 +140,8 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
                             if (++count > 80 || lines.Count == 12) break;
                             try
                             {
-                                if (value.GetValue() is string s && !string.IsNullOrWhiteSpace(s))
+                                var s = DialogText.Read(value.GetValue());
+                                if (!string.IsNullOrWhiteSpace(s))
                                     lines.Add(Limit(s, 240));
                             }
                             catch (NotImplementedException) { }
