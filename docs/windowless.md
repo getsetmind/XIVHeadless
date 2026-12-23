@@ -41,7 +41,7 @@ XIVHeadlessにはゲームを操作するコマンドがありません。検証
 
 | 目的 | MCPツール | 許可する権限 |
 | --- | --- | --- |
-| 状態を調べる | `get_session_state`、`get_nearby_interactables`、`get_addon_strings` | 既定の読み取り |
+| 状態を調べる | `get_session_state`、`get_nearby_interactables`、`get_addon_list`、`get_addon_strings` | 既定の読み取り |
 | 認証後に指定キャラで入場する | `enter_world` | `session.enter` |
 | 徒歩で移動して到着を確認する | `navigation_start`、`navigation_wait`、`navigation_stop` | `game.navigation` |
 | 対象を選んで調べる | `target_object`、`interact_with_target` | `game.target`、`game.interact` |
@@ -63,6 +63,8 @@ XIVHeadlessにはゲームを操作するコマンドがありません。検証
 ### 移動と会話の確認
 
 移動開始の応答は受付結果です。`navigation_wait` に同じ操作IDを渡し、停止と到着を確認します。現在の対象IDや選択肢は毎回取り直します。移動先、NPC、選択肢を決めるのはMCPの呼び出し側です。XIVHeadlessは移動経路を決めたり、会話を進めたりしません。
+
+対象への操作でも、要求が受け付けられた後にダイアログが出ない場合があります。次の操作に進む前に、対象との距離や表示中の選択肢、現在のエリアを確認してください。[客室の扉と受付での検証記録](results.md#専用プロファイルでの入場と宿の往復)に実例があります。
 
 ## 初回の設定を復旧する
 
