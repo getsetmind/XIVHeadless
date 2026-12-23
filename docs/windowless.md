@@ -1,6 +1,6 @@
 # ゲーム用ウィンドウを作らずに起動する実験
 
-**FF14本体ではまだ未確認です。** 2026年12月23日（日本時間）に、同じ描画ライブラリを使うテストプログラムで、ウィンドウを作らずに描画、サイズ変更、描画停止、復帰、状態の読み取りができました。
+**FF14本体でメインウィンドウを作らずに起動し、Dalamudの描画初期化まで確認しました。** 2026年12月23日（日本時間）の実測では、DXGIの出力先は空で、ゲーム用ウィンドウは0個でした。初回の試験では制御プラグインの設定が初期化されたため、ワールドへの入場と描画停止は未確認です。[実機検証の記録](results.md)に確認範囲をまとめています。
 
 ## どの画面がなくなるか
 
@@ -22,7 +22,7 @@
 
 | 目的 | コマンド |
 | --- | --- |
-| 接続先、エリア、描画状態を確認する | `WindowlessStatus.cmd` |
+| 起動時のウィンドウの有無、接続後のエリアや描画状態を確認する | `WindowlessStatus.cmd` |
 | ワールド内で再検証する | `pwsh -File tools/Windowless.ps1 -Action Verify` |
 | 描画を再開する | 待機している端末で Ctrl+C。ゲーム用ウィンドウは出ません |
 | ゲームの通常終了を要求する | `ExitWindowless.cmd` |
@@ -31,6 +31,18 @@
 
 戦闘中やロード中は受け付けません。プラグインが起動しない場合、このコマンドでは終了できません。プロセスを強制終了する機能はありません。ウィンドウを出して使う場合は、ゲームの終了後に従来の `Warp.cmd` で起動し直してください。
 
+## 初回の設定を復旧する
+
+プラグインが応答しない場合、`WindowlessStatus.cmd` は起動時の描画記録とプロセスのメインウィンドウの有無だけを表示します。`WindowlessAtStartup=True` でも `World=Unverified` であれば、ワールド入場の確認は済んでいません。この状態ではログを根拠にゲームを操作しません。
+
+初回の起動で登録が空になった試験環境に限り、試験用のゲームを終了した後で次の手順を使います。元の設定を保存し、プラグインの登録と表示設定を復旧します。すでに登録がある場合は上書きしません。
+
+```powershell
+$trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
+./tools/Enable-TrialPlugins.ps1 -Trial $trial -RestoreMissing
+./tools/Start-Trial.ps1 -Mode Warp -Trial $trial -ValidateOnly
+```
+
 ## 開発環境での再現
 
 [通常版のビルド条件](trial.md)に加えて、x64版のVisual Studio C++ビルドツールとWindows SDKを使います。コマンドはリポジトリ直下で実行します。
@@ -38,6 +50,7 @@
 ```powershell
 # 独立したテスト。ランチャーもゲームも起動しない
 ./tools/Build-Windowless.ps1
+./tools/Test-TrialProfile.ps1
 
 # 専用ランチャーをビルドして、未使用のテスト環境を新規作成する場合だけ実行
 ./tools/Build-SurfaceLauncher.ps1

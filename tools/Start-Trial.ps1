@@ -49,7 +49,10 @@ if ($meta.Windowless) {
     if ((Get-FileHash -LiteralPath $package).Hash -ne $meta.Renderer) {throw 'Update the isolated windowless renderer first.'}
     # On first boot JSON arrays are plain. Dalamud later serializes some as
     # objects containing $values. Do not start without the control channel.
-    $dalamud = Get-Content -LiteralPath "$profile/dalamudConfig.json" -Raw | ConvertFrom-Json -AsHashtable
+    . "$PSScriptRoot/Trial-PluginConfig.ps1"
+    $configJson = [IO.File]::ReadAllText("$profile/dalamudConfig.json")
+    Assert-TrialProfileType -Json $configJson
+    $dalamud = $configJson | ConvertFrom-Json -AsHashtable
     $locations = $dalamud.DevPluginLoadLocations
     if ($locations -is [Collections.IDictionary]) { $locations = $locations['$values'] }
     $plugins = $dalamud.DefaultProfile.Plugins
@@ -57,6 +60,7 @@ if ($meta.Windowless) {
     $plugin = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/SurfaceTrial/Plugin/XIVHeadless.dll").Path
     $setting = $dalamud.DevPluginSettings[$plugin]
     if (!$setting.StartOnBoot -or !$setting.WorkingPluginId -or !$dalamud.IsDisableViewport -or
+        !$dalamud.DevMode -or !$dalamud.DefaultProfile.e -or $dalamud.PluginSafeMode -or
         !($locations | Where-Object { $_.Path -eq $plugin -and $_.IsEnabled }) -or
         !($plugins | Where-Object { $_.InternalName -eq 'XIVHeadless' -and $_.IsEnabled -and $_.WorkingPluginId -eq $setting.WorkingPluginId })) {
         throw 'Enable the dedicated XIVHeadless plugin and disable separate viewports before launching the windowless trial.'

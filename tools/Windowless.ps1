@@ -13,8 +13,36 @@ $games = @(Get-Process -Name ffxiv_dx11 -ErrorAction SilentlyContinue | Where-Ob
 if ($games.Count -eq 0 -and $Action -eq 'Status') {Write-Host 'The windowless trial is not running.'; return}
 if ($games.Count -ne 1) { throw 'Expected exactly one windowless trial. No action taken.' }
 $game = $games[0]
-$json = & $xh --pid $game.Id status
-if ($LASTEXITCODE) { throw 'No status from the trial plugin yet.' }
+$json = & $xh --pid $game.Id status 2>$null
+if ($LASTEXITCODE) {
+    if ($Action -ne 'Status') {throw 'No response from the trial plugin. No action taken.'}
+    # A missing plugin still permits a read-only report on this startup.
+    # Never treat log lines as authorization for a game command or proof of world entry.
+    $log = Join-Path $Trial 'Client/game/ReShade.log'
+    $start = $game.StartTime.AddSeconds(-1)
+    $evidence = $false
+    $size = $null
+    if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTime -ge $start -and
+        (Get-FileHash -LiteralPath "$Trial/Client/game/dxgi.dll").Hash -eq $meta.Renderer) {
+        $lines = @(Get-Content -LiteralPath $log | Where-Object { $_ -match 'XIVHeadless:' })
+        $surface = @($lines -match 'requested windowless FFXIVGAME surface \([AW]\), allocated=1\.')
+        $chains = @($lines -match 'XIVHeadless: composition chain ')
+        if ($surface.Count -eq 1 -and $chains.Count -eq 1 -and
+            $chains[0] -match 'composition chain ([1-9]\d*x[1-9]\d*), OutputWindow=NULL, FFXIVGAME windows=0\.' -and
+            ($lines -match 'WARP device created, tag status 00000000')) {
+            $size = $Matches[1]
+            $evidence = $true
+        }
+    }
+    $game.Refresh()
+    if ($game.HasExited) {throw 'Trial exited during startup checks.'}
+    $noMain = $game.MainWindowHandle -eq [IntPtr]::Zero
+    [pscustomobject]@{
+        Pid=$game.Id; Plugin='Unavailable'; World='Unverified'; NoMainWindow=$noMain
+        WindowlessAtStartup=($evidence -and $noMain); InitialSurface=$size
+    } | Format-List
+    return
+}
 $state = $json | ConvertFrom-Json
 if ($state.pid -ne $game.Id -or $game.HasExited) {throw 'Trial process changed.'}
 $g = $state.graphics

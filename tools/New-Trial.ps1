@@ -45,10 +45,6 @@ if ($p.ExitCode -ne 0) {throw "Test setup failed. Check $Trial\setup.log"}
 if ((Get-FileHash -LiteralPath "$install\game\dxgi.dll").Hash -ne (Get-FileHash -LiteralPath $renderer).Hash) {
     throw 'Unexpected graphics backend. Stop before launch.'
 }
-$locations = @(@{Path=$plugin; IsEnabled=$true})
-if ($McpDll -and (Test-Path -LiteralPath $McpDll)) {
-    $locations += @{Path=(Resolve-Path -LiteralPath $McpDll).Path; IsEnabled=$true}
-}
 $launcherConfig = @{
   GamePath=$install
   AutologinEnabled=$false
@@ -61,20 +57,11 @@ $launcherConfig = @{
 }
 if ($Windowless) { $launcherConfig.AdditionalInjectorArgs = '--no-wait' }
 $launcherConfig | ConvertTo-Json | Set-Content -LiteralPath "$profile\launcherConfigV3.json" -Encoding utf8NoBOM
-$settings=@{}
-$plugins=@()
-foreach ($location in $locations) {
-    $id = [guid]::NewGuid().ToString()
-    $settings[$location.Path]=@{StartOnBoot=$true; WorkingPluginId=$id; AutomaticReloading=$false}
-    $plugins+=@{InternalName=[IO.Path]::GetFileNameWithoutExtension($location.Path);WorkingPluginId=$id;IsEnabled=$true}
-}
-$dalamudConfig = @{
-    DevPluginLoadLocations=$locations; DevMode=$true; DevPluginSettings=$settings
-    DefaultProfile=@{'$type'='Dalamud.Plugin.Internal.Profiles.ProfileModelV1, Dalamud'
-        id=[guid]::Empty.ToString(); n='DEFAULT'; e=$true; Plugins=$plugins}
-}
-if ($Windowless) { $dalamudConfig.IsDisableViewport = $true }
-$dalamudConfig | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$profile\dalamudConfig.json" -Encoding utf8NoBOM
+. "$PSScriptRoot/Trial-PluginConfig.ps1"
+$dalamudConfig = New-TrialPluginConfig -Plugin $plugin -McpDll $McpDll -Windowless:$Windowless
+$json = $dalamudConfig | ConvertTo-Json -Depth 8
+Assert-TrialProfileType -Json $json
+$json | Set-Content -LiteralPath "$profile\dalamudConfig.json" -Encoding utf8NoBOM
 # Last step. Link the two existing content directories, never copy, update or delete their contents.
 # Never patch or repair this trial. Run updates via the normal game installation.
 foreach ($folder in 'movie','sqpack') {

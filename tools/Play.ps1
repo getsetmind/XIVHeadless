@@ -81,7 +81,10 @@ do {
     if ($state.graphics.draw.backend -and (!$Windowless -or $state.graphics.windowless)) { break }
     Start-Sleep -Milliseconds 750
 } while ($timer.Elapsed.TotalSeconds -lt 120)
-if (!$state.graphics.draw.backend) { throw 'Trial renderer not ready. Check the game and the XIVHeadless plugin.' }
+if (!$state.graphics.draw.backend) {
+    if ($Windowless) { & "$PSScriptRoot/Windowless.ps1" -Trial $Trial -Action Status }
+    throw 'Trial renderer not ready. Check the game and the XIVHeadless plugin.'
+}
 if ($state.graphics.draw.backend -ne $backend) { throw 'The running trial uses a different renderer. Left it unchanged.' }
 if ($Windowless -and !$state.graphics.windowless) {throw 'No valid windowless surface. Stopped before character selection.'}
 & $xh --pid $game.Id join $Character
