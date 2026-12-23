@@ -26,8 +26,5 @@ foreach ($component in 'Plugin','Observer') {
     dotnet build "$root/src/$component" -c Release --nologo -o "$dest/$component" @extra
     if ($LASTEXITCODE) {throw "Failed to build $component"}
 }
-if (!(Test-Path -LiteralPath "$dest/Plugin/ECommons.dll")) {
-    throw 'Character selection helper unavailable. Build XIVHeadless with ECommons first.'
-}
 if (!$ManagedOnly) { & "$PSScriptRoot/Test-Surface.ps1" -Exercise }
 Write-Host "Windowless components built in $dest. No launcher or game was started."

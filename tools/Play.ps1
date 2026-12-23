@@ -18,10 +18,8 @@ if ($Windowless) {
     if ($KeepWindow -or ($PSBoundParameters.ContainsKey('Mode') -and $Mode -ne 'Warp')) {throw 'Windowless mode requires WARP without a game window.'}
     $Mode = 'Warp'
     $ManualLogin = $true
-    $pluginDir = "$root/artifacts/SurfaceTrial/Plugin"
     $observerDir = "$root/artifacts/SurfaceTrial/Observer"
 } else {
-    $pluginDir = "$root/src/Plugin/bin/Release/net10.0-windows"
     $observerDir = "$root/src/Observer/bin/Release/net10.0-windows"
 }
 if (!$PSBoundParameters.ContainsKey('Character') -and (Test-Path -LiteralPath "$root/Character.user")) {
@@ -44,13 +42,13 @@ function Get-TrialGame {
     return $games[0]
 }
 
+. "$PSScriptRoot/Trial-Mcp.ps1"
+$cli = Get-TrialMcpCli $Trial
 $game = Get-TrialGame
 if (!$game) {
+    if ($Windowless) { Assert-TrialMcpSessionAccess $Trial }
     if (Get-Process -Name XIVLauncher -ErrorAction SilentlyContinue) {
         throw 'XIVLauncher is already running. Finish authentication there first and run Play again once the trial game has started.'
-    }
-    if (!(Test-Path -LiteralPath "$pluginDir/ECommons.dll")) {
-        throw 'Build with the optional character selection helper first, or use Switch.cmd and select your character manually.'
     }
     & "$PSScriptRoot/Update-TrialRenderer.ps1" -Trial $Trial
     & "$PSScriptRoot/Start-Trial.ps1" -Mode $Mode -Trial $Trial -KeepWindow:$KeepWindow -ManualLogin:$ManualLogin
@@ -78,7 +76,8 @@ function Get-PlayState {
 $timer = [Diagnostics.Stopwatch]::StartNew()
 do {
     $state = Get-PlayState
-    if ($state.graphics.draw.backend -and (!$Windowless -or $state.graphics.windowless)) { break }
+    $pipe = Get-TrialMcpPipe $Trial $game.Id
+    if ($pipe -and $state.graphics.draw.backend -and (!$Windowless -or $state.graphics.windowless)) { break }
     Start-Sleep -Milliseconds 750
 } while ($timer.Elapsed.TotalSeconds -lt 120)
 if (!$state.graphics.draw.backend) {
@@ -87,8 +86,28 @@ if (!$state.graphics.draw.backend) {
 }
 if ($state.graphics.draw.backend -ne $backend) { throw 'The running trial uses a different renderer. Left it unchanged.' }
 if ($Windowless -and !$state.graphics.windowless) {throw 'No valid windowless surface. Stopped before character selection.'}
-& $xh --pid $game.Id join $Character
-if ($LASTEXITCODE) { throw 'World entry stopped. Review the game before trying again.' }
+if (!$pipe) { throw 'No matching DalamudMCP instance. No session action sent.' }
+$timer.Restart()
+$previous = ''
+do {
+    if ($timer.Elapsed.TotalMinutes -gt 12) { throw 'MCP world entry timed out. Game left running.' }
+    if ($Windowless -and !$state.graphics.windowless) { throw 'Windowless surface lost.' }
+    $step = Invoke-TrialSession $cli $Trial $game $pipe enter $Character
+    if ($step -notin 'waiting','started','focused','selected','confirmed','arrived') { throw 'Unexpected MCP response.' }
+    if ($step -ne $previous) { Write-Host "DalamudMCP: $step"; $previous = $step }
+    if ($step -eq 'arrived') { break }
+    Start-Sleep -Milliseconds 1200
+    $state = Get-PlayState
+} while ($true)
+if (($Hold -or $Windowless) -and $state.phase -eq 'world' -and $state.graphics.state -eq 'blank' -and
+    $state.graphics.draw.active) {
+    if ($Windowless) {
+        & $xh --pid $game.Id verify-surface
+        if ($LASTEXITCODE) { throw 'Existing windowless session could not be verified.' }
+    }
+    Write-Host 'Drawing is already paused. Existing controller left in place.'
+    return
+}
 if ($Hold -or $Windowless) {
     $timer.Restart()
     $stable = [Diagnostics.Stopwatch]::new()
@@ -106,8 +125,9 @@ if ($Hold -or $Windowless) {
         if ($timer.Elapsed.TotalSeconds -gt 30) { throw 'Game not idle. Drawing left on.' }
     } while ($true)
     # Recheck identity after the wait without allowing any new lobby action.
-    & $xh --pid $game.Id verify-player $Character
-    if ($LASTEXITCODE) { throw 'Character changed. Drawing left on.' }
+    if ((Invoke-TrialSession $cli $Trial $game $pipe verify $Character) -ne 'arrived') {
+        throw 'Character changed. Drawing left on.'
+    }
 }
 if ($Windowless) {
     & $xh --pid $game.Id verify-surface

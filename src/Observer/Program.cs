@@ -12,9 +12,6 @@ try
     {
         Console.WriteLine("""
         xh [--pid PID] status             read a single world snapshot
-        xh --pid PID join "First Last"    enter the world after XIVLauncher authentication
-        xh --pid PID enter "First Last"   one guarded in-game lobby step in a trial
-        xh --pid PID verify-player "First Last"   check the current trial player only
         xh [--pid PID] pause SECONDS      skip 3D temporarily (1..300)
         xh [--pid PID] blank SECONDS [--visible] skip draws on Switch/Warp trials (1..300)
         xh [--pid PID] hold [SECONDS]     keep draws paused in foreground until Ctrl+C
@@ -22,9 +19,6 @@ try
         xh [--pid PID] off                release our 3D flag and show our hidden window
         xh [--pid PID] verify-null        require the active NULL device in a live world
         xh --pid PID verify-surface       verify in-world composition without a game HWND
-        xh --pid PID inn STEP "First Last"  one Gridania trial step: walk, stop, interact, talk, enter
-        xh --pid PID exit-warp "First Last"  log the named player out of the default WARP trial
-        xh --pid PID exit-windowless      request normal exit of a windowless trial
         xh [--pid PID] watch [SECONDS]    stream JSON lines (5 Hz)
         xh [--pid PID] serve [PORT]       loopback observer (default 17351)
         xh [--pid PID] check [PORT]       local live integration test, then stop
@@ -57,63 +51,14 @@ try
         await Hold.Run(pid, holdSeconds, stop.Token);
         return 0;
     }
-    if (args is ["inn", var action, var visitor])
-    {
-        if (!explicitSession || !Wire.IsCharacterName(visitor))
-            throw new ArgumentException("Specify the windowless game PID and character.");
-        var request = action switch
-        {
-            "walk" => LobbyRequest.InnWalk,
-            "stop" => LobbyRequest.InnStop,
-            "interact" => LobbyRequest.InnInteract,
-            "talk" => LobbyRequest.InnTalk,
-            "enter" => LobbyRequest.InnEnter,
-            _ => throw new ArgumentException("Use walk, stop, interact, talk or enter.")
-        };
-        var result = await Wire.Query(pid, (int)request, stop.Token, visitor);
-        if (!result.Ok) throw new InvalidOperationException(result.Error ?? "Inn step refused.");
-        Console.WriteLine(result.Step);
-        return 0;
-    }
-    if (args is ["exit-warp", var expected])
-    {
-        if (!explicitSession || !Wire.IsCharacterName(expected))
-            throw new ArgumentException("Specify the default trial PID and character.");
-        var result = await Wire.Query(pid, (int)LobbyRequest.ExitWarp, stop.Token, expected);
-        if (!result.Ok) throw new InvalidOperationException(result.Error ?? "Exit refused.");
-        Console.WriteLine(result.Step);
-        return 0;
-    }
-    if (args is ["enter" or "join" or "verify-player", var name])
-    {
-        if (!explicitSession || !Wire.IsCharacterName(name))
-            throw new ArgumentException("Use xh --pid PID join \"First Last\"");
-        if (args[0] == "join")
-        {
-            await JoinWorld.Run(pid, name, stop.Token);
-            return 0;
-        }
-        var commandId = args[0] == "enter" ? Wire.Enter : (int)LobbyRequest.Verify;
-        var step = await Wire.Query(pid, commandId, stop.Token, name);
-        if (!step.Ok) throw new InvalidOperationException(step.Error ?? "Lobby not ready.");
-        Console.WriteLine(step.Step);
-        return 0;
-    }
     if (args is ["check-blank"])
     {
         Console.WriteLine(await DrawCheck.Run(pid, stop.Token));
         return 0;
     }
-    if (args is ["verify-surface"] or ["exit-windowless"])
+    if (args is ["verify-surface"])
     {
         if (!explicitSession) throw new ArgumentException("Select one trial with --pid PID.");
-        if (args[0] == "exit-windowless")
-        {
-            var result = await Wire.Query(pid, Wire.ExitWindowless, stop.Token);
-            if (!result.Ok) throw new InvalidOperationException(result.Error ?? "Exit refused.");
-            Console.WriteLine(result.Step);
-            return 0;
-        }
         await SurfaceCheck.Run(pid, stop.Token);
         return 0;
     }
@@ -162,7 +107,7 @@ try
     } while (timer.Elapsed.TotalSeconds < seconds);
     return 0;
 }
-catch (OperationCanceledException) when (stop.IsCancellationRequested) { return args is ["join", _] ? 130 : 0; }
+catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
 catch (Exception e)
 {
     Console.Error.WriteLine(e is TimeoutException or OperationCanceledException ?

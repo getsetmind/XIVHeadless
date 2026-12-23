@@ -1,9 +1,17 @@
 #requires -Version 7
 function New-TrialPluginConfig {
-    param([Parameter(Mandatory)][string]$Plugin, [string]$McpDll, [switch]$Windowless)
+    param([Parameter(Mandatory)][string]$Plugin, [string]$McpDll, [switch]$Windowless, [string[]]$ExtraPlugin = @())
     $paths = @((Resolve-Path -LiteralPath $Plugin).Path)
     if ($McpDll -and (Test-Path -LiteralPath $McpDll -PathType Leaf)) {
         $paths += (Resolve-Path -LiteralPath $McpDll).Path
+    }
+    foreach ($file in $ExtraPlugin) {
+        $item = Get-Item -LiteralPath $file -ErrorAction Stop
+        if ($item.PSIsContainer -or $item.Extension -ne '.dll' -or
+            ($paths | Where-Object { [IO.Path]::GetFileName($_) -eq $item.Name })) {
+            throw 'Expected distinct plugin DLLs.'
+        }
+        $paths += $item.FullName
     }
     $locations = @()
     $settings = [ordered]@{}

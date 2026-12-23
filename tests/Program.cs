@@ -13,12 +13,6 @@ Check(DialogText.Read("plain") == "plain", "read wide text");
 Check(DialogText.Read(true) == null && DialogText.Read(42) == null && DialogText.Read(null) == null,
     "skip non-text dialog values");
 #endif
-const string exitPrompt = "Log out and exit?\nConfirm action.";
-Check(TrialShutdown.Matches("Log out and exit? Confirm action.", exitPrompt), "shutdown allows formatting only");
-Check(!TrialShutdown.Matches("Cancel queue, log out and exit? Confirm action.", exitPrompt), "do not drop a queue");
-Check(!TrialShutdown.Matches("Exit?", exitPrompt), "do not accept generic exit");
-Check(!TrialShutdown.Matches(exitPrompt + " Also change settings?", exitPrompt), "do not accept an extended prompt");
-Check(!TrialShutdown.Matches(" ", "\t\n"), "missing localized prompt");
 var proof = new SurfaceReport(1, 1, 1280, 720, 1, 1, 0, 120);
 var render = new DrawStats("warp", false, 134, 10, 0, 0, 0);
 var verified = new Graphics("normal", false, false, 0, null, ActiveAdapter: "1414:008C", Draw: render, Surface: proof);
@@ -34,11 +28,6 @@ foreach (var bad in new[] {
     proof with { Schema = 2 }, proof with { Requests = 0 }, proof with { Width = 0 }, proof with { Height = 0 },
     proof with { Generation = 0 }, proof with { OutputIsNull = 0 }, proof with { LiveGameWindows = 1 }, proof with { Frame = 0 } })
     Check(!(verified with { Surface = bad }).Windowless, "incomplete or windowed report");
-Check(Wire.IsCharacterName("Valid Example"), "valid character name");
-Check(Wire.IsCharacterName("Val'id Ex-Ample"), "allowed name punctuation");
-foreach (var name in new[] { "", "123456", "NoSpace", "Too Many Words", "a b", "Name  Last",
-    "Name Last\n", "Name/Path Last", "ReallyLongCharacterName Last", "Name Last!" })
-    Check(!Wire.IsCharacterName(name), "lobby rejects invalid data");
 var lease = new RenderLease();
 bool value = false;
 int writes = 0;
@@ -101,38 +90,14 @@ foreach (var op in new[] { Wire.HoldStart, Wire.HoldExtend, Wire.HoldEnd })
     Check((await Wire.Query(Environment.ProcessId, op | 42, cts.Token)).Ok, "valid hold operation");
 }
 Check(seen == 9, "no empty owner dispatch");
-Check(!(await Wire.Query(Environment.ProcessId, Wire.ExitWindowless - 1, cts.Token)).Ok &&
-      !(await Wire.Query(Environment.ProcessId, Wire.ExitWindowless + 1, cts.Token)).Ok && seen == 9,
-      "closed command range");
-var exitReply = await Wire.Query(Environment.ProcessId, Wire.ExitWindowless, cts.Token);
-Check(exitReply.Ok && exitReply.Error == Wire.ExitWindowless.ToString() && seen == 10, "windowless exit reaches handler once");
-Check(!(await Wire.Query(Environment.ProcessId, (int)LobbyRequest.ExitWarp, cts.Token, "Valid Example")).Ok &&
-    seen == 10, "ordinary trial shutdown requires the named character handler");
-foreach (var step in Enum.GetValues<LobbyRequest>().Where(r => Wire.IsInn((int)r)))
-    Check(!(await Wire.Query(Environment.ProcessId, (int)step, cts.Token, "Valid Example")).Ok &&
-        seen == 10, "inn operation requires named handler: " + step);
-Check(!Wire.IsInn((int)LobbyRequest.ExitWarp) && !Wire.IsInn((int)LobbyRequest.InnEnter - 1) &&
-    !Wire.IsInn(-210), "closed named inn range");
+// Legacy session and gameplay requests must never reach the render handler.
+foreach (int retired in Enumerable.Range(-111, 12).Append(-200).Append(-210))
+    Check(!(await Wire.Query(Environment.ProcessId, retired, cts.Token)).Ok && seen == 9,
+        "gameplay command rejected: " + retired);
 Check(Wire.BlankDuration(2001) == 1 && Wire.BlankDuration(2300) == 300 &&
     Wire.IsBlank(2001) && Wire.IsBlank(2300) && !Wire.IsBlank(2000) && !Wire.IsBlank(2301), "visible blank bounds");
-Check(!(await Wire.Query(Environment.ProcessId, Wire.Enter, cts.Token, "Valid Example")).Ok, "no lobby by default");
 cts.Cancel();
 await serve.WaitAsync(TimeSpan.FromSeconds(1));
-using (var narrow = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
-{
-    var endpoint = Wire.Listen(Environment.ProcessId, (command, cancellation) => throw new Exception("wrong handler"),
-        ex => throw ex, narrow.Token,
-        (stage, name, cancellation) => Task.FromResult(new Reply(name == "Valid Example", null, null, stage.ToString())));
-    foreach (var stage in Enum.GetValues<LobbyRequest>())
-    {
-        var step = await Wire.Query(Environment.ProcessId, (int)stage, narrow.Token, "Valid Example");
-        Check(step is { Ok: true, World: null } && step.Step == stage.ToString(), "lobby stage " + stage);
-    }
-    foreach (int unknown in new[] { (int)LobbyRequest.Single + 1, (int)LobbyRequest.InnEnter - 1 })
-        Check(!(await Wire.Query(Environment.ProcessId, unknown, narrow.Token)).Ok, "no unknown lobby request");
-    narrow.Cancel();
-    await endpoint.WaitAsync(TimeSpan.FromSeconds(1));
-}
 Check(Terrain.Find("../bad") == null, "map key checked");
 foreach (var bytes in new[] { new byte[12], "NVMD"u8.ToArray() })
 {
@@ -169,9 +134,6 @@ Check(title.LobbyScreen == "title-movie", "movie is distinct from title menu");
 Check((title with { Dialogs = [] }).LobbyScreen == "unknown", "no menu evidence");
 Check((title with { Phase = "world" }).LobbyScreen == null, "no lobby during gameplay");
 Check((title with { Dialogs = [new("LobbyWKT", []), new("_CharaSelectListMenu", [])] }).LobbyScreen == "login-wait", "queue status");
-var menu = title with { Dialogs = [new("_TitleMenu", [])] };
-var characters = title with { Dialogs = [new("_CharaSelectListMenu", [])] };
-var prompt = title with { Dialogs = [new("SelectYesno", []), new("_CharaSelectListMenu", [])] };
 World SurfaceSample(int step)
 {
     return title with
@@ -204,51 +166,10 @@ foreach (var unexpected in new[] {
     sequence.Accept(SurfaceSample(0));
     ExpectRefusal(() => sequence.Accept(unexpected), "refuse incomplete or changed windowless scene");
 }
-Check(InnChoice.Find(["旅館「とまり木」とは？", "客室に移動する", "キャンセル"]) == 1, "specific room choice, not index zero");
-Check(InnChoice.Find(["旅館「とまり木」とは？", "キャンセル"]) == -1, "information-only menu");
-Check(InnChoice.Find(["客室に移動する", "客室に移動する"]) == -1, "duplicate room labels");
-Check(InnChoice.Find(["客室に移動する（100ギル）", "やめる"]) == -1, "no changed terms");
-Check(InnChoice.Find(["客室に移動する"]) == -1 && InnChoice.Find([]) == -1, "missing menu");
-var joining = new JoinWorld();
 void ExpectRefusal(Action act, string scenario)
 {
     try { act(); Check(false, scenario); }
     catch (InvalidOperationException) { Check(true, scenario); }
 }
-Check(joining.Next(title) == null, "do not skip movie");
-Check(joining.Next(menu with { Dialogs = [new("Title", [])] }) == null, "wait for ready title menu");
-Check(joining.Next(characters with { Dialogs = [new("CharaSelect", [])] }) == null, "wait for character list");
-Check(joining.Next(menu with { Phase = "loading" }) == null, "loading blocks start");
-Check(joining.Next(menu with { Dialogs = [new("LobbyWKT", []), new("_CharaSelectListMenu", [])] }) == null, "no queue operations");
-ExpectRefusal(() => joining.Next(prompt), "foreign prompt");
-ExpectRefusal(() => joining.Next(menu with { Missing = ["dialog.SelectYesno"] }), "partial snapshot");
-foreach (var dialog in new[] { "Error", "SelectOk", "Dialogue", "TitleDCWorldMap" })
-    ExpectRefusal(() => joining.Next(menu with { Dialogs = [new(dialog, []), new("_TitleMenu", [])] }), "stop at " + dialog);
-Check(joining.Next(menu) == LobbyRequest.Start, "start when title ready");
-joining.Record(EntryAction.Start);
-Check(joining.Next(menu) == null, "no repeat start");
-ExpectRefusal(() => joining.Record(EntryAction.Start), "duplicate start");
-Check(joining.Next(characters) == LobbyRequest.Select, "ready to select");
-joining.Record(EntryAction.Focus);
-Check(joining.Next(characters) == LobbyRequest.Choose, "verify focused row");
-ExpectRefusal(() => joining.Next(prompt), "no prompt after focus");
-ExpectRefusal(() => joining.Record(EntryAction.Focus), "no repeat focus");
-joining.Record(EntryAction.Choose);
-Check(joining.Next(characters) == null, "no repeat selection");
-ExpectRefusal(() => joining.Next(menu with { Dialogs = [new("SelectYesno", []), new("_TitleMenu", [])] }), "wrong prompt location");
-Check(joining.Next(prompt) == LobbyRequest.Confirm, "prompt after selection");
-var notice = characters with { Dialogs = [new("SelectOk", []), new("_CharaSelectListMenu", []), new("CharaSelect", [])] };
-ExpectRefusal(() => joining.Next(notice), "notice before login");
-joining.Record(EntryAction.Confirm);
-Check(joining.Next(notice) == null && joining.Next(notice) == null, "do not touch queue notice after login");
-ExpectRefusal(() => joining.Next(notice with { Dialogs = [.. notice.Dialogs, new("Error", [])] }), "queue with error");
-ExpectRefusal(() => joining.Next(notice with { Dialogs = [.. notice.Dialogs, new("SelectYesno", [])] }), "queue with prompt");
-Check(joining.Next(prompt) == null, "no repeat confirmation");
-Check(joining.Next(menu with { Phase = "world", Player = null }) == null, "wait for player");
-Check(joining.Next(menu with { Phase = "world", Player = new(new(0, 0, 0), 0, "PLD", 1, 1, 1, 0, 0, null, []) }) == LobbyRequest.Verify, "world only verifies name");
-var alreadySelected = new JoinWorld();
-alreadySelected.Record(EntryAction.Choose);
-Check(alreadySelected.Next(prompt) == LobbyRequest.Confirm, "start at character list");
-await JoinWorldTests.Verify(title, Check);
 await DrawCheckTests.Verify(Check);
 Console.WriteLine($"{count} checks passed");

@@ -75,5 +75,4 @@ internal sealed record World(int Version, int Pid, long Frame, DateTimeOffset Ti
         }
     }
 }
-internal enum EntryAction { None, Start, Focus, Choose, Confirm, Arrived }
-internal sealed record Reply(bool Ok, string? Error, World? World, string? Step = null, EntryAction Action = EntryAction.None);
+internal sealed record Reply(bool Ok, string? Error, World? World);

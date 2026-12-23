@@ -5,6 +5,7 @@ param(
     [string]$GameRoot = "$([Environment]::GetFolderPath('ProgramFilesX86'))\SquareEnix\FINAL FANTASY XIV - A Realm Reborn",
     [switch]$Windowless,
     [string]$Trial,
+    [string[]]$ExtraPlugin = @(),
     [string]$McpDll = "$PSScriptRoot\..\..\DalamudMCP\src\DalamudMCP.Plugin\bin\Release\DalamudMCP.dll"
 )
 $ErrorActionPreference='Stop'
@@ -58,7 +59,7 @@ $launcherConfig = @{
 if ($Windowless) { $launcherConfig.AdditionalInjectorArgs = '--no-wait' }
 $launcherConfig | ConvertTo-Json | Set-Content -LiteralPath "$profile\launcherConfigV3.json" -Encoding utf8NoBOM
 . "$PSScriptRoot/Trial-PluginConfig.ps1"
-$dalamudConfig = New-TrialPluginConfig -Plugin $plugin -McpDll $McpDll -Windowless:$Windowless
+$dalamudConfig = New-TrialPluginConfig -Plugin $plugin -McpDll $McpDll -Windowless:$Windowless -ExtraPlugin $ExtraPlugin
 $json = $dalamudConfig | ConvertTo-Json -Depth 8
 Assert-TrialProfileType -Json $json
 $json | Set-Content -LiteralPath "$profile\dalamudConfig.json" -Encoding utf8NoBOM

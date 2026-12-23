@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Status','Verify','Exit')][string]$Action = 'Status',
+    [string]$Character,
     [string]$Trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 )
 $ErrorActionPreference = 'Stop'
@@ -61,7 +62,22 @@ if ($Action -eq 'Verify') {
     if ($LASTEXITCODE) {throw 'Could not verify live windowless gameplay.'}
     return
 }
-& $xh --pid $game.Id exit-windowless
-if ($LASTEXITCODE) {throw 'Normal exit request was declined.'}
+. "$PSScriptRoot/Trial-Mcp.ps1"
+$cli = Get-TrialMcpCli $Trial
+$pipe = Get-TrialMcpPipe $Trial $game.Id
+if ($state.phase -eq 'world') {
+    if (!$PSBoundParameters.ContainsKey('Character')) {
+        $Character = (Get-Content -LiteralPath "$PSScriptRoot/../Character.user" -Raw).TrimEnd([char[]]"`r`n")
+    }
+    if ($Character -cnotmatch "\A[A-Za-z][A-Za-z'-]{0,13}[A-Za-z] [A-Za-z][A-Za-z'-]{0,13}[A-Za-z]\z" -or
+        $Character.Length -gt 21) {throw 'Expected a character display name only.'}
+    $result = Invoke-TrialSession $cli $Trial $game $pipe exit $Character
+} elseif ($state.phase -eq 'title') {
+    $result = Invoke-TrialSession $cli $Trial $game $pipe exit-lobby
+} else {
+    throw 'Wait until the game is out of loading screens.'
+}
+if ($result -ne 'exit-requested') {throw 'Normal exit request was declined.'}
+Write-Host 'DalamudMCP requested a normal game exit.'
 if (!$game.WaitForExit(90000)) {throw 'Exit request sent. The game is still running. No process was forced to close.'}
 Write-Host 'The windowless trial exited.'

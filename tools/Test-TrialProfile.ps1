@@ -62,33 +62,47 @@ catch { $rejected = $_.Exception.Message -like 'Refusing to replace a nonempty*'
 if (!$rejected -or $restored -cne (Get-Content -LiteralPath $path -Raw)) {throw 'Unexpected changes to existing registrations.'}
 & "$PSScriptRoot/Enable-TrialPlugins.ps1" -Trial $trial -McpDll $mcp
 Assert-PluginEntries (Get-Content -LiteralPath $path -Raw) 2
-$bundle = New-Item -Type Directory "$trial/source"
-Set-Content -LiteralPath "$bundle/vnavmesh.dll" -Value 'navigation fixture'
-Set-Content -LiteralPath "$bundle/unrelated.json" -Value '{}'
-@{InternalName='vnavmesh';DalamudApiLevel=15;AssemblyVersion='1.0.0.0'} |
-    ConvertTo-Json | Set-Content -LiteralPath "$bundle/vnavmesh.json"
-$grid = 'ffxiv_fst_f1_twn_f1t1_level_f1t1__test.navmesh'
-Set-Content -LiteralPath "$bundle/$grid" -Value 'test mesh'
-Set-Content -LiteralPath "$bundle/elsewhere.navmesh" -Value 'ignore'
-$navArgs = @{Trial=$trial; Source=$bundle.FullName; Cache=$bundle.FullName}
-& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
-$meshes = @(Get-ChildItem -LiteralPath "$trial/Profile/pluginConfigs/vnavmesh/meshcache" -File)
-if ($meshes.Count -ne 1 -or $meshes[0].Name -ne $grid) {throw 'Unexpected navigation cache contents.'}
-$withNavigation = Get-Content -LiteralPath $path -Raw
-Assert-PluginEntries $withNavigation 3
-if ((Test-Path "$trial/Addons/vnavmesh/1.0.0.0/unrelated.json") -or
-    ($withNavigation | ConvertFrom-Json).Unrelated.number -ne 23) { throw 'Unexpected navigation package contents or settings changes.' }
-& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
-if ($withNavigation -cne (Get-Content -LiteralPath $path -Raw)) {throw 'Duplicate navigation registration.'}
-$wrapped = $withNavigation | ConvertFrom-Json -AsHashtable
+$extra = "$trial/Extra.dll"
+Set-Content -LiteralPath $extra 'extra plugin fixture'
+$three = New-TrialPluginConfig -Plugin $plugin -McpDll $mcp -ExtraPlugin $extra -Windowless
+Assert-PluginEntries ($three | ConvertTo-Json -Depth 8) 3
+$rejected = $false
+try { $null = New-TrialPluginConfig -Plugin $plugin -McpDll $mcp -ExtraPlugin $mcp }
+catch { $rejected = $_.Exception.Message -like 'Expected distinct*' }
+if (!$rejected) {throw 'Duplicate plugin accepted.'}
+
+. "$PSScriptRoot/Trial-Mcp.ps1"
+$null = New-Item -ItemType Directory "$trial/server","$trial/Profile/pluginConfigs/DalamudMCP"
+$client = [IO.Path]::GetFullPath("$trial/server/DalamudMCP.Cli.exe")
+Set-Content -LiteralPath $client 'not an executable'
+if ((Get-TrialMcpCli $trial) -ne $client) {throw 'Wrong MCP CLI.'}
+$access = "$trial/Profile/pluginConfigs/DalamudMCP.json"
+$policy = @{CapabilityPolicies=@{'session.enter'=@{Access=2};'session.exit'=@{Access=1}}}
+$policy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $access
+$rejected = $false
+try { Assert-TrialMcpSessionAccess $trial } catch { $rejected = $_.Exception.Message -like '*session.exit*' }
+if (!$rejected) { throw 'Interactive-only exit accepted in a windowless trial.' }
+$policy.CapabilityPolicies['session.exit'].Access = 2
+$policy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $access
+Assert-TrialMcpSessionAccess $trial
+$record = "$trial/Profile/pluginConfigs/DalamudMCP/active-instance.json"
+if (Get-TrialMcpPipe $trial 123) { throw 'No discovery file should mean no client.' }
+foreach ($p in 'DalamudMCP.321.0011aa22','unrelated','DalamudMCP.123.7','DalamudMCP.123.0011aa22/other') {
+    @{ProcessId=123;PipeName=$p} | ConvertTo-Json | Set-Content -LiteralPath $record
+    if (Get-TrialMcpPipe $trial 123) { throw 'Accepted wrong pipe.' }
+}
+@{ProcessId=123;PipeName='DalamudMCP.123.0011aa22'} | ConvertTo-Json | Set-Content -LiteralPath $record
+if ((Get-TrialMcpPipe $trial 123) -ne 'DalamudMCP.123.0011aa22' -or (Get-TrialMcpPipe $trial 321)) {
+    throw 'MCP instance not bound to process.'
+}
+$wrapped = $three | ConvertTo-Json -Depth 8 | ConvertFrom-Json -AsHashtable
 $wrapped.DevPluginLoadLocations = @{'$values'=$wrapped.DevPluginLoadLocations}
 $wrapped.DefaultProfile.Plugins = @{'$values'=$wrapped.DefaultProfile.Plugins}
 $wrapped | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
-$before = (Get-FileHash -LiteralPath $path).Hash
-& "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs
-Set-Content -LiteralPath "$bundle/vnavmesh.dll" -Value 'changed navigation fixture'
+if ((Get-TrialMcpCli $trial) -ne $client) { throw 'Wrong MCP CLI for full profile.' }
+$wrapped.DevPluginSettings[$mcp].StartOnBoot = $false
+$wrapped | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
 $rejected = $false
-try { & "$PSScriptRoot/Add-TrialNavigation.ps1" @navArgs }
-catch { $rejected = $_.Exception.Message -like 'A different or incomplete*' }
-if (!$rejected -or (Get-FileHash -LiteralPath $path).Hash -ne $before) {throw 'Replaced an existing navigation package.'}
-Write-Host 'Trial profile creation, metadata order, recovery, navigation registration and preservation checks passed.'
+try { $null = Get-TrialMcpCli $trial } catch { $rejected = $_.Exception.Message -like 'Invalid trial MCP*' }
+if (!$rejected) { throw 'Disabled MCP registration accepted.' }
+Write-Host 'Trial profile creation, recovery, plugin registration and MCP binding checks passed.'

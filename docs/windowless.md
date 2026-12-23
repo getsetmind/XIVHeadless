@@ -15,7 +15,7 @@
 
 実験には[XIVLauncherのソースコード](https://github.com/goatcorp/FFXIVQuickLauncher/tree/7caafa6066a9312eb661682efbb0ebfec015d8af)からこのPCでビルドした版を使います。配布元がサポートするインストーラー版とは異なります。ソースとビルド方法を確認し、この版を使うことに同意した場合だけ起動してください。
 
-1. 実行中のゲームとランチャーを通常の方法で終了します。
+1. 実行中のゲームとランチャーを通常の方法で終了し、[DalamudMCPの設定](#dalamudmcpに接続する)を確認します。
 2. `Character.user` に対象のキャラクター名を1行で設定します。認証情報は書きません。
 3. `Windowless.cmd` を開き、専用のXIVLauncherで手動認証します。ゲームの更新や修復を求められたらキャンセルします。
 4. ゲーム用のウィンドウは出ない想定です。端末に `Verified WARP composition` と表示されると、ワールドでの検証が完了しています。その後は描画を止めたまま端末で待機します。
@@ -27,43 +27,42 @@
 | 描画を再開する | 待機している端末で Ctrl+C。ゲーム用ウィンドウは出ません |
 | ゲームの通常終了を要求する | `ExitWindowless.cmd` |
 
-終了には専用プラグインの応答とウィンドウなしの動作確認が必要です。ワールド内では、通常状態で[ゲームの終了コマンド](https://jp.finalfantasyxiv.com/lodestone/playguide/db/text_command/6f1f3847024/)を実行し、その直後に出る通常のログアウト確認だけに応答します。参加申請の取り消しなど、別の確認には応答しません。タイトルとキャラクター選択画面ではゲームの終了処理を呼び出します。
+終了時はXIVHeadlessがウィンドウなしの動作を確認した後、同じゲームのDalamudMCPに終了を依頼します。ワールド内では、通常状態で[ゲームの終了コマンド](https://jp.finalfantasyxiv.com/lodestone/playguide/db/text_command/6f1f3847024/)を実行し、その直後に出る通常のログアウト確認だけに応答します。参加申請の取り消しなど、別の確認には応答しません。タイトルとキャラクター選択画面ではゲームの終了処理を呼び出します。
 
 戦闘中やロード中は受け付けません。プラグインが起動しない場合、このコマンドでは終了できません。プロセスを強制終了する機能はありません。ウィンドウを出して使う場合は、ゲームの終了後に従来の `Warp.cmd` で起動し直してください。
 
-従来のWarpから切り替える場合は、従来版のゲームとCLIも同じ版に更新しておきます。`./xh.cmd --pid <PID> exit-warp "First Last"` は既定の `Trial` にあるWARP版で、指定したキャラクターが通常状態のときだけログアウトと終了を要求します。
+## DalamudMCPに接続する
 
-## グリダニアの宿へ移動する試験
+XIVHeadlessにはゲームを操作するコマンドがありません。検証環境では `session.enter` と `session.exit` に対応したDalamudMCPを使います。古い配布版にこれらの操作がなければ、対応版のプラグインと同梱のCLIが必要です。
 
-ワールド入場だけを確認する場合、この準備は不要です。移動試験には専用プロファイルのvnavmeshを使います。DalamudMCPの操作権限は不要です。起動前にPowerShell 7で次を実行します。
+1. 新規環境の作成時に `./tools/New-Trial.ps1 -Windowless -McpDll <DalamudMCP.dllのパス>` を指定します。徒歩移動も試す場合は `-ExtraPlugin <vnavmesh.dllのパス>` で依存ファイルが揃った開発用プラグインを追加できます。既存の環境は作り直しません。
+2. 専用のDalamudMCPで必要な操作だけを許可します。対応版の `examples/local-session-profile.json` は、操作を下表の範囲に限定した設定例です。ゲームとランチャーを閉じた状態で、新規プロファイルの `Profile/pluginConfigs/DalamudMCP.json` に配置します。既存の設定がある場合は上書きせず、必要な権限だけを設定してください。
+3. `Windowless.cmd` で起動します。XIVLauncherの認証は本人が行います。認証後の入場には同梱のCLIから `session enter` を使います。入場後、MCPクライアントで下記のサーバーを起動できます。
 
-```powershell
-./tools/Add-TrialNavigation.ps1
+| 目的 | MCPツール | 許可する権限 |
+| --- | --- | --- |
+| 状態を調べる | `get_session_state`、`get_nearby_interactables`、`get_addon_strings` | 既定の読み取り |
+| 認証後に指定キャラで入場する | `enter_world` | `session.enter` |
+| 徒歩で移動して到着を確認する | `navigation_start`、`navigation_wait`、`navigation_stop` | `game.navigation` |
+| 対象を選んで調べる | `target_object`、`interact_with_target` | `game.target`、`game.interact` |
+| NPCとの会話を1行進める | `advance_dialogue` | `dialogue.advance` |
+| 対象物の確認文を照合して答える | `respond_to_dialogue` | `dialogue.respond` |
+| 表示中の項目を選ぶ | `select_addon_menu_item` | `ui.menu` |
+| 通常ログアウトして終了する | `exit_game` | `session.exit` |
+
+### stdioの起動設定
+
+コマンドは `pwsh` です。引数の例を示します。スクリプトのパスを実際の場所に置き換えてください。
+
+```json
+["-NoProfile", "-NonInteractive", "-File", "C:/path/to/XIVHeadless/tools/Serve-TrialMcp.ps1"]
 ```
 
-このスクリプトはインストール済みのvnavmesh 1.2.3.13とグリダニア新市街の経路データを専用環境にコピーします。バージョンごとのフォルダーは `-Source` で指定できます。経路データをコピーしない場合は `-Cache ''` を付けます。既存の別バージョンや不完全な登録は上書きしません。
+このスクリプトは対象プロファイルのプラグインに同梱されたサーバーを起動し、ゲームのPIDと一致する名前付きパイプにだけ接続します。ゲームやプラグインの再起動後はMCPクライアントを再接続してください。HTTPサーバーの起動、任意のコマンドやIPCの実行権限は不要です。
 
-試験の際は `./tools/Play.ps1 -Windowless` で起動します。認証とワールドへの入場が済んだら、`WindowlessStatus.cmd` でPIDと現在地を確認します。操作は1段階ずつ実行します。
+### 移動と会話の確認
 
-```powershell
-$xh = './artifacts/SurfaceTrial/Observer/xh.exe'
-$gameId = 12345 # WindowlessStatus.cmd に表示されたPIDに置き換える
-$character = (Get-Content -LiteralPath ./Character.user -Raw).Trim()
-& $xh --pid $gameId status
-& $xh --pid $gameId inn walk $character
-```
-
-`inn` の次に指定する操作は次の5種類です。どの操作にもPIDとキャラクター名が必要です。対象はウィンドウなしで動く新市街のキャラクターに限ります。
-
-| 操作 | 確認すること |
-| --- | --- |
-| `walk` | アントアノのいる受付まで徒歩で向かいます。出発できたら、位置と経路を `status` で確認します。 |
-| `stop` | この試験で開始した移動の中止を要求します。制限時間は90秒です。 |
-| `interact` | 停止後、5ヤルム以内のアントアノに話しかけます。 |
-| `talk` | 受付の会話を1回進めます。次の操作は `status` の `dialogs` を見て判断します。 |
-| `enter` | 日本語のメニューに「客室に移動する」が1件だけある場合に選びます。続きの会話が出たら `talk` を実行します。 |
-
-入室後はエリアIDが179に変わり、プレイヤーの状態を取得できることを確かめます。最後に `pwsh -File tools/Windowless.ps1 -Action Verify` でゲームと描画の更新が続いていることを確認します。
+移動開始の応答は受付結果です。`navigation_wait` に同じ操作IDを渡し、停止と到着を確認します。現在の対象IDや選択肢は毎回取り直します。移動先、NPC、選択肢を決めるのはMCPの呼び出し側です。XIVHeadlessは移動経路を決めたり、会話を進めたりしません。
 
 ## 初回の設定を復旧する
 

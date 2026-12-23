@@ -13,7 +13,6 @@
     <Compile Include="../src/Observer/Terrain.cs" Link="Terrain.cs" />
     <Compile Include="../src/Observer/DrawCheck.cs" Link="DrawCheck.cs" />
     <Compile Include="../src/Observer/SurfaceCheck.cs" Link="SurfaceCheck.cs" />
-    <Compile Include="../src/Observer/JoinWorld.cs" Link="JoinWorld.cs" />
     <Compile Remove="Graphics/**/*.cs" />
   </ItemGroup>
 </Project>
