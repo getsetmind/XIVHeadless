@@ -5,6 +5,20 @@ FF14の状態をDalamudから取得し、CLIとローカルの地図に表示す
 
 **XIVHeadlessは描画制御と状態取得を担当します。** キャラクター選択、移動、対象選択、会話、メニュー選択、通常終了はDalamudMCPが担当します。ゲームを操作するには[専用プロファイルでのMCP接続](docs/windowless.md#dalamudmcpに接続する)を設定します。描画と観測だけならMCPは不要です。
 
+## インストール（Windows x64）
+
+FF14本体を通常の方法で更新し、PowerShell 7 を用意してください。専用ランチャー、プレビュー、地図はセットアップに含まれます。開発用のSDKやGitは不要です。
+
+1. `XIVHeadless-Setup.exe` をダブルクリックします。FF14を検出できない場合は、`boot` と `game` があるフォルダーを選びます。
+2. 通常のゲームとランチャーを終了して、スタートメニューの **XIVHeadless** から起動し、手動でログインします。更新や修復を求められたらキャンセルしてください。
+3. 地図は **XIVHeadless Observe** を開き、ブラウザーで [観測画面](http://127.0.0.1:17351/) にアクセスします。切替モードでは **XIVHeadless Preview** で映像を確認できます。
+
+インストール先は `%LOCALAPPDATA%\XIVHeadless\Desktop` です。通常版や開発用の設定は引き継ぎません。ゲームデータの `movie` と `sqpack` は元のゲームと共有します。専用環境で修復やパッチ適用をしないでください。DalamudMCP は別途導入が必要です。以下の開発用手順を使う場合は、対象プロファイルを `Desktop\Windowless` に読み替えてください。
+
+同じゲームバージョンでの再インストールは、インストール版の各アプリを終了してセットアップを再実行します。専用設定を保持し、旧アプリを `Previous-*` に残します。ゲーム本体のバージョン変更には専用環境の再作成が必要です。
+
+開発者向けには、`tools/Build-Windowless.ps1` と `tools/Build-SurfaceLauncher.ps1 -WithDisplay` のビルド後に `tools/Build-Installer.ps1` を実行すると、`artifacts/XIVHeadless-Setup.exe` が生成されます。`--test` を付けて実行すると、一時フォルダー内でショートカットの作成と起動前チェックまでを試せます。ゲームは起動しません。
+
 ## ヘッドレス起動の2モード（実験中）
 
 ゲームとXIVLauncherを終了して `XIVHeadless.cmd` を開きます。[専用版XIVLauncher](docs/windowless.md#ヘッドレス起動とプレビュー)の **設定 → ゲーム設定 → XIVHeadless** でモードを選んで保存し、ログインします。選択は次回も引き継がれます。
