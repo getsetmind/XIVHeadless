@@ -1,0 +1,74 @@
+using System.Diagnostics;
+using System.Drawing.Imaging;
+using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
+
+namespace XIVHeadless.Preview;
+
+internal static class Program
+{
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args.Length != 1 || !int.TryParse(args[0], out var pid)) return 2;
+        using var game = Process.GetProcessById(pid);
+        using var single = new Mutex(true, $@"Local\XIVHeadless-Viewer-{pid}", out var created);
+        if (!created) return 0;
+        try
+        {
+            using var map = MemoryMappedFile.OpenExisting($@"Local\XIVHeadless-Preview-{pid}");
+            using var view = map.CreateViewAccessor(0, 64 + 3840 * 2160 * 4);
+            ApplicationConfiguration.Initialize();
+            using var form = new Form { Text = "XIVHeadless | 1/5 • 接続中", ClientSize = new Size(960, 540) };
+            using var picture = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black };
+            form.Controls.Add(picture);
+            using var timer = new System.Windows.Forms.Timer { Interval = 40 };
+            var last = view.ReadInt32(8);
+            byte[] buffer = [];
+            long renewed = 0, received = Environment.TickCount64;
+            timer.Tick += (_, _) =>
+            {
+                long now = Environment.TickCount64;
+                if (game.HasExited) { form.Close(); return; }
+                if (now - renewed >= 300 || renewed == 0)
+                {
+                    view.Write(0, now + 2000);
+                    renewed = now;
+                }
+                if (now - received > 5000) form.Text = "XIVHeadless | フレーム待機中";
+                var sequence = view.ReadInt32(8);
+                if ((sequence & 1) != 0 || sequence == last) return;
+                Thread.MemoryBarrier();
+                int w = view.ReadInt32(12), h = view.ReadInt32(16);
+                if (w is < 1 or > 3840 || h is < 1 or > 2160) return;
+                int bytes = w * h * 4;
+                if (buffer.Length != bytes) buffer = new byte[bytes];
+                view.ReadArray(64, buffer, 0, bytes);
+                Thread.MemoryBarrier();
+                if (view.ReadInt32(8) != sequence) return;
+                if (picture.Image is not Bitmap image || image.Width != w || image.Height != h)
+                {
+                    image = new Bitmap(w, h, PixelFormat.Format32bppRgb);
+                    picture.Image?.Dispose();
+                    picture.Image = image;
+                }
+                var pixels = image.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, image.PixelFormat);
+                try { Marshal.Copy(buffer, 0, pixels.Scan0, bytes); }
+                finally { image.UnlockBits(pixels); }
+                last = sequence;
+                received = now;
+                picture.Invalidate();
+                form.Text = "XIVHeadless | 1/5 • 閉じるとヘッドレスに戻ります";
+            };
+            timer.Start();
+            try { Application.Run(form); }
+            finally { view.Write(0, 0L); picture.Image?.Dispose(); }
+            return 0;
+        }
+        catch (FileNotFoundException)
+        {
+            Console.Error.WriteLine("切替モードでゲームを起動し、初期化後にもう一度実行してください。");
+            return 1;
+        }
+    }
+}

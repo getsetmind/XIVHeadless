@@ -1,7 +1,11 @@
 if (_xiv_composition) {
     // Keep the render-lease watchdog and expose actual DXGI facts to the
     // observer, independently of the requested environment or game settings.
-    device->_xiv_gate.present(device);
+    const bool held = device->_xiv_gate.present(device);
+    if (xiv::surface::selected() == xiv::surface::policy::switchable) {
+        static xiv::preview output;
+        output.advance(_orig, device->_xiv_gate, held);
+    }
     const UINT n = ++xiv::surface::frames;
     if (n <= 3 || n % 15 == 0) {
         DXGI_SWAP_CHAIN_DESC desc{};

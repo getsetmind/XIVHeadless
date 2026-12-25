@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>XIVHeadless.Preview</AssemblyName>
+  </PropertyGroup>
+</Project>

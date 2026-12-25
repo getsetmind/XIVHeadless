@@ -22,7 +22,7 @@ if (!$ManagedOnly -and !$NoRestore) {
     dotnet restore "$root/tests/Graphics" --nologo
     if ($LASTEXITCODE) {throw 'Test component restore failed'}
 }
-foreach ($component in 'Plugin','Observer') {
+foreach ($component in 'Plugin','Observer','Preview') {
     dotnet build "$root/src/$component" -c Release --nologo -o "$dest/$component" @extra
     if ($LASTEXITCODE) {throw "Failed to build $component"}
 }

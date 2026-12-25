@@ -11,6 +11,7 @@ $null = New-Item -Type Directory $dir
 $exe = Join-Path $dir 'XIVHeadless.RenderTest.exe'
 Copy-Item -LiteralPath $source -Destination $exe
 $driver = $env:XIVHEADLESS_DRIVER
+$display = $env:XIVHEADLESS_DISPLAY
 $opt = $env:XIVHEADLESS_SURFACE
 Push-Location $dir
 try {
@@ -19,6 +20,12 @@ try {
     if ($p.ExitCode -or (Get-FileHash dxgi.dll).Hash -ne (Get-FileHash "$renderer/ReShade64.dll").Hash) {throw 'Probe setup failed'}
     $env:XIVHEADLESS_DRIVER = 'warp'
     $env:XIVHEADLESS_SURFACE = 'composition'
+    foreach ($policy in 'fixed','switchable') {
+        $env:XIVHEADLESS_DISPLAY = $policy
+        & $exe software surface
+        if ($LASTEXITCODE) {throw "$policy failed. See $dir"}
+    }
+    $env:XIVHEADLESS_DISPLAY = $null
     & $exe software surface
     if ($LASTEXITCODE) {throw "Windowless surface failed. See $dir"}
     Copy-Item ReShade.log surface.log
@@ -66,5 +73,6 @@ try {
 } finally {
     $env:XIVHEADLESS_DRIVER = $driver
     $env:XIVHEADLESS_SURFACE = $opt
+    $env:XIVHEADLESS_DISPLAY = $display
     Pop-Location
 }

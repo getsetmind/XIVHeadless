@@ -11,7 +11,19 @@
 - ワールドに入るまではWARPで描画するため、CPU負荷が高くなります。
 - ゲーム内で手動の確認が必要になると、画面が見えないまま処理が止まることがあります。想定外の確認ダイアログに自動で返答しません。
 
-## このPCで起動する
+## ヘッドレス起動とプレビュー
+
+専用環境を用意し、`pwsh -File tools/Build-Windowless.ps1` と `pwsh -File tools/Build-SurfaceLauncher.ps1 -WithDisplay` を実行します。専用版は固定した上流リビジョンの別コピーに `tools/LauncherDisplay.patch` を適用して作ります。通常のXIVLauncherに設定項目は追加されません。
+
+ゲームとランチャーを終了して `XIVHeadless.cmd` を開きます。専用版の **設定 → ゲーム設定 → XIVHeadless** で「切替モード」（初期値）か「完全ヘッドレス」を選び、保存してログインします。選択は専用プロファイルの `HeadlessFixed` に保存され、ゲーム起動時に反映されます。起動スクリプトはキャラクター選択や入場を行いません。
+
+切替モードでゲームが初期化された後、`Preview.cmd` で閲覧用の別ウィンドウを開きます。閉じると次のフレーム境界で描画停止に戻ります。異常終了時は約2秒で停止します。再表示するにはもう一度 `Preview.cmd` を実行します。固定モードではプレビュー用の共有メモリを作りません。
+
+描画の間隔はDXGIのPresent呼び出し5回につき1回です。毎秒60回なら最大約12更新です。WARPで描画するため実際の更新速度はCPU負荷に左右されます。プレビューは最大3840×2160のRGBA8またはBGRA8に対応し、同一Windowsセッション内でフレームを共有します。描画停止中もD3D11デバイス、リソースの転送、Present処理は残ります。旧来の `hold` とは併用しないでください。
+
+切替モードでグリダニア新市街に入場し、ゲーム用ウィンドウが0個のまま30回のPresentで6回の画像更新を確認しました。専用ビューアーと同じ共有メモリを `pwsh -File tools/Test-LiveDisplay.ps1` で読み、描画停止への復帰も確認しています。ウィンドウに表示した見た目と固定モードでの実ゲーム起動は未確認です。
+
+## 従来のWindowlessをこのPCで起動する
 
 実験には[XIVLauncherのソースコード](https://github.com/goatcorp/FFXIVQuickLauncher/tree/7caafa6066a9312eb661682efbb0ebfec015d8af)からこのPCでビルドした版を使います。配布元がサポートするインストーラー版とは異なります。ソースとビルド方法を確認し、この版を使うことに同意した場合だけ起動してください。
 
@@ -33,22 +45,20 @@
 
 ## DalamudMCPに接続する
 
-XIVHeadlessにはゲームを操作するコマンドがありません。検証環境では `session.enter` と `session.exit` に対応したDalamudMCPを使います。古い配布版にこれらの操作がなければ、対応版のプラグインと同梱のCLIが必要です。
+XIVHeadlessは描画と観測を担当します。切替モードの実機テストでは、専用プロファイルのDalamudMCPで汎用Addon操作を組み合わせました。従来のWindowless用スクリプトが要求する `session.enter` と `session.exit` は使いません。
 
 1. 新規環境の作成時に `./tools/New-Trial.ps1 -Windowless -McpDll <DalamudMCP.dllのパス>` を指定します。徒歩移動も試す場合は `-ExtraPlugin <vnavmesh.dllのパス>` で依存ファイルが揃った開発用プラグインを追加できます。既存の環境は作り直しません。
 2. 専用のDalamudMCPで必要な操作だけを許可します。対応版の `examples/local-session-profile.json` は、操作を下表の範囲に限定した設定例です。ゲームとランチャーを閉じた状態で、新規プロファイルの `Profile/pluginConfigs/DalamudMCP.json` に配置します。既存の設定がある場合は上書きせず、必要な権限だけを設定してください。
-3. `Windowless.cmd` で起動します。XIVLauncherの認証は本人が行います。認証後の入場には同梱のCLIから `session enter` を使います。入場後、MCPクライアントで下記のサーバーを起動できます。
+3. `XIVHeadless.cmd` で起動し、XIVLauncherで手動認証します。タイトル画面から下記のstdioサーバーに接続できます。
 
 | 目的 | MCPツール | 許可する権限 |
 | --- | --- | --- |
 | 状態を調べる | `get_session_state`、`get_nearby_interactables`、`get_addon_list`、`get_addon_strings` | 既定の読み取り |
-| 認証後に指定キャラで入場する | `enter_world` | `session.enter` |
+| 操作対象を調べてボタンや行を選ぶ | `list_addon_elements`、`operate_addon_control` | 読み取り、`ui.control` |
+| ゲーム内クリックを送る | `send_addon_event`（実機検証には `stageClick` 対応のローカル版を使用） | `ui.native-click` |
 | 徒歩で移動して到着を確認する | `navigation_start`、`navigation_wait`、`navigation_stop` | `game.navigation` |
 | 対象を選んで調べる | `target_object`、`interact_with_target` | `game.target`、`game.interact` |
-| NPCとの会話を1行進める | `advance_dialogue` | `dialogue.advance` |
-| 対象物の確認文を照合して答える | `respond_to_dialogue` | `dialogue.respond` |
 | 表示中の項目を選ぶ | `select_addon_menu_item` | `ui.menu` |
-| 通常ログアウトして終了する | `exit_game` | `session.exit` |
 
 ### stdioの起動設定
 
@@ -108,6 +118,28 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 テストプログラムでは、ウィンドウの生成通知 `WM_NCCREATE` が0回、`IsWindow` が偽、出力先が空の状態で135フレームを処理できました。画素の読み戻しと描画の停止・再開、サイズ変更も検証しています。
 
 誤判定を調べるため、従来のWARPで実際にワールドに入ったFF14の状態も読み取りました。ゲーム画面を隠しているときは `hiddenByPlugin=true`、`windowless=false` で、`verify-surface` は失敗しました。確認の前後でゲームのフレーム番号は進み、描画の停止状態は維持されました。
+
+## 通常のインストールとの共存
+
+2026年12月26日の検証では、通常版と検証用のXIVLauncherはどちらも 7.0.20 と表示されました。通常版のコミットは `11dcdce`、検証用は `7caafa6` です。バージョン番号だけでは対応を判定できません。
+
+```powershell
+# インストール済みのランチャーを起動せずに確認
+./tools/Test-LauncherSupport.ps1
+
+# 専用プロファイルとの組み合わせを確認。ゲームは起動しない
+$trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
+./tools/Start-Trial.ps1 -Mode Warp -Trial $trial -InstalledLauncher -ValidateOnly
+
+# 独立した描画テスト。FF14本体にはリンクを作らない
+./tools/Test-SharedRenderer.ps1
+```
+
+`CanRequestNoWait` は、ランチャー設定と起動側の引数が両方存在するかを調べた結果です。両方そろっていても動作保証はありません。通常版 7.0.20 では両方とも存在せず、`-InstalledLauncher` はゲーム起動前に停止します。指定しなければ従来どおり専用ビルドを照合します。描画モードの指定はランチャーの子プロセス環境に限定しています。
+
+独立テストでは、同一のテスト用EXEを2つのパスから起動しました。通常側の描画デバイスは前後ともRadeon 890Mで、分離した側だけがWARPで135フレーム進み、ゲーム用ウィンドウは0個でした。ハードリンクはファイルの内容を共有するため、片方からの書き込みも共有されます。
+
+このPCのFF14本体ではハードリンク作成が拒否され、ファイルのシンボリックリンクも通常権限で作成できませんでした。実ゲームでは従来の分離ディレクトリを使います。通常のゲームフォルダには専用レンダラーを配置しません。
 
 ## 起動時にランチャーを分ける理由
 

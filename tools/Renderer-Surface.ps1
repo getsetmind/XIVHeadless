@@ -42,7 +42,7 @@ function Add-SurfaceChanges([string]$File, [hashtable]$Changes) {
             $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_next_frame = 0;'
         }
         'dxgi_swapchain.cpp' {
-            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"'
+            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"' + $newline + '#include "d3d11/preview.hpp"'
             $key = '// Also skip when the same frame is presented multiple times'
             $Changes[$key] = $Changes[$key].Replace('if (device->_xiv_null', '#include "d3d11/surface-present.inl"' + $indent + 'if (device->_xiv_null')
             $bodies = @{

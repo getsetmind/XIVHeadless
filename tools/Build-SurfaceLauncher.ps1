@@ -1,6 +1,6 @@
 #requires -Version 7
 [CmdletBinding()]
-param()
+param([switch]$WithDisplay)
 $ErrorActionPreference='Stop'
 $root = Split-Path $PSScriptRoot
 $source = Join-Path $root 'artifacts/FFXIVQuickLauncher-windowless'
@@ -15,6 +15,27 @@ if (!(Test-Path -LiteralPath $source)) {
     if ($LASTEXITCODE) {throw 'Could not prepare checkout'}
 }
 if ((git -C $source rev-parse HEAD) -ne $pin -or (git -C $source status --porcelain)) {throw 'Unverified launcher checkout'}
+if ($WithDisplay) {
+    $dest = Join-Path $root 'artifacts/DisplayLauncher'
+    $copy = Join-Path $root 'artifacts/DisplayLauncherSource'
+    $patch = Join-Path $PSScriptRoot 'LauncherDisplay.patch'
+    if (!(Test-Path $copy)) {
+        git clone -q --no-local $source $copy
+        if ($LASTEXITCODE) {throw 'Launcher copy failed'}
+    }
+    $source = $copy
+    if ((git -C $source rev-parse HEAD) -ne $pin) {throw 'Unexpected display source revision'}
+    if (!(git -C $source status --porcelain)) {
+        git -C $source apply $patch
+        if ($LASTEXITCODE) {throw 'Display patch failed'}
+    }
+    function Assert-DisplaySource {
+        $changes = git -C $source -c diff.suppressBlankEmpty=true diff --no-color HEAD
+        if ($LASTEXITCODE -or ($changes -join "`n") -cne ((Get-Content $patch) -join "`n") -or
+            (git -C $source ls-files --others --exclude-standard)) {throw 'Unexpected launcher modifications'}
+    }
+    Assert-DisplaySource
+}
 $settings = "$source/src/XIVLauncher/Settings/ILauncherSettingsV3.cs"
 if (!(Select-String -LiteralPath $settings -SimpleMatch 'AdditionalInjectorArgs' -Quiet)) {throw 'Window wait option missing'}
 $common = @('-c','Release','--source','https://api.nuget.org/v3/index.json','--nologo','-v:q',
@@ -25,7 +46,8 @@ try {
     if ($LASTEXITCODE) {throw 'Failed to build upstream dependencies'}
     dotnet publish 'XIVLauncher/XIVLauncher.csproj' @common -r win-x64 --self-contained -p:RuntimeFrameworkVersion=10.0.16 -o $dest
     if ($LASTEXITCODE) {throw 'Failed to publish isolated launcher'}
-    if (git status --porcelain) {throw 'Upstream checkout was modified'}
+    if ($WithDisplay) {Assert-DisplaySource}
+    elseif (git status --porcelain) {throw 'Upstream checkout was modified'}
 } finally { Pop-Location }
 $manifest=Get-Content -LiteralPath "$dest/XIVLauncher.deps.json" -Raw | ConvertFrom-Json -AsHashtable
 if (!($manifest.libraries.Keys -match '^runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10\.0\.16$')) {
@@ -36,5 +58,5 @@ $files = foreach ($name in $items) {
     $item = Get-Item -LiteralPath "$dest/$name"
     [pscustomobject]@{Name=$name; SHA256=(Get-FileHash -LiteralPath $item.FullName).Hash}
 }
-@{commit=$pin; files=$files} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dest/build-info.json" -Encoding utf8NoBOM
-Write-Host "Built upstream launcher $pin in $dest"
+@{display=[bool]$WithDisplay; commit=$pin; files=$files} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dest/build-info.json" -Encoding utf8NoBOM
+Write-Host "Built launcher $pin in $dest"

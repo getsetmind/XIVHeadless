@@ -184,6 +184,51 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     D3D11_VIEWPORT vp{0,0,float(sizePx),float(sizePx),0,1};
     ctx->RSSetViewports(1,&vp);
+    if (surface && xiv::surface::selected()!=xiv::surface::policy::legacy) {
+        auto tick = [&] {
+            ctx->OMSetRenderTargets(1,view.GetAddressOf(),nullptr);
+            const float red[]{1,0,0,1};
+            ctx->ClearRenderTargetView(view.Get(),red);
+            ctx->Draw(3,0);
+            ctx->OMSetRenderTargets(0,nullptr,nullptr);
+            check(swap->Present(0,0),"preview frame");
+            xiv::stats stats{};
+            UINT bytes=sizeof(stats);
+            check(dev->GetPrivateData(xiv::stats_id,&bytes,&stats),"read counters");
+            return stats;
+        };
+        for (int i=0;i<10;i++) if (tick().forwarded_draws) throw std::runtime_error("initial draws");
+        wchar_t name[80]{};
+        swprintf_s(name,L"Local\\XIVHeadless-Preview-%lu",GetCurrentProcessId());
+        HANDLE map = OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name);
+        if (xiv::surface::selected()==xiv::surface::policy::fixed) {
+            if (map) throw std::runtime_error("unexpected preview");
+            std::puts("Fixed: 0/10 draws, no preview");
+            return 0;
+        }
+        if (!map) throw std::runtime_error("preview map missing");
+        auto data=static_cast<LONG *>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,0));
+        if (!data) throw std::runtime_error("map view");
+        for (int round=0;round<2;round++) {
+            auto expected=tick().forwarded_draws;
+            InterlockedExchange64(reinterpret_cast<LONG64 *>(data),GetTickCount64()+2000);
+            tick();
+            for (int i=0;i<20;i++) {
+                if (i%5==0) expected++;
+                if (tick().forwarded_draws!=expected) throw std::runtime_error("wrong cadence");
+            }
+            if (data[2]!=8*(round+1) || UINT(data[3])!=desc.Width || UINT(data[4])!=desc.Height ||
+                (data[16+8*desc.Width+8]&0xffffff)!=255)
+                throw std::runtime_error("preview pixel or sequence");
+            InterlockedExchange64(reinterpret_cast<LONG64 *>(data),round ? GetTickCount64()-1 : 0);
+            auto last=tick().forwarded_draws;
+            for(int i=0;i<10;i++) if(tick().forwarded_draws!=last) throw std::runtime_error("preview still active");
+        }
+        UnmapViewOfFile(data);
+        CloseHandle(map);
+        std::puts("Switchable: 4/20 draws twice, blue pixel, close + expiration passed");
+        return 0;
+    }
     std::array<UINT32,3> samples{};
     for(int i=0;i<3;++i) {
         ctx->OMSetRenderTargets(1,view.GetAddressOf(),nullptr);

@@ -2,10 +2,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Null','Normal','Switch','Warp')][string]$Mode,
+    [ValidateSet('fixed','switchable','launcher')][string]$Display,
     [switch]$KeepWindow,
     [switch]$PrepareLogin,
     [switch]$ManualLogin,
     [switch]$ValidateOnly,
+    [switch]$InstalledLauncher,
     [string]$Trial = "$env:LOCALAPPDATA\XIVHeadless\Trial",
     [string]$Launcher = "$env:LOCALAPPDATA\XIVLauncher\current\XIVLauncher.exe"
 )
@@ -28,21 +30,33 @@ $settings = Get-Content -LiteralPath "$profile\launcherConfigV3.json" -Raw | Con
 if ($settings.GamePath -ne $install) {
     throw 'Unexpected launcher test path'
 }
+if ($Display -eq 'launcher' -and $InstalledLauncher) {throw 'Display settings require the dedicated launcher.'}
+if ($Display -and !$meta.Windowless) {throw 'Display modes require a Windowless profile.'}
+if ($InstalledLauncher -and !$meta.Windowless) {throw '-InstalledLauncher is for a Windowless profile only.'}
 if ($meta.Windowless) {
     if ($Mode -ne 'Warp' -or $KeepWindow -or $PSBoundParameters.ContainsKey('Launcher')) {
-        throw 'Windowless trials use the pinned launcher, WARP and no window.'
+        throw 'Windowless requires WARP and a verified launcher. Use -InstalledLauncher for the standard installation.'
     }
     if ($settings.AdditionalInjectorArgs -cne '--no-wait' -or !$settings.InGameAddonEnabled -or !$settings.AskBeforePatchInstall) {
         throw 'Check the isolated launcher settings before starting the windowless trial.'
     }
-    $dir = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/SurfaceLauncher").Path
-    $Launcher = Join-Path $dir 'XIVLauncher.exe'
-    $info = Get-Content -LiteralPath "$dir/build-info.json" -Raw | ConvertFrom-Json
-    if ($info.commit -cne '7caafa6066a9312eb661682efbb0ebfec015d8af') {throw 'Unsupported launcher revision'}
-    foreach ($file in 'XIVLauncher.exe','XIVLauncher.dll','XIVLauncher.Common.Windows.dll','XIVLauncher.Common.dll','System.Text.Json.dll','coreclr.dll') {
-        $expected = @($info.files | Where-Object Name -ceq $file)
-        if ($expected.Count -ne 1 -or (Get-FileHash -LiteralPath "$dir/$file").Hash -ne $expected[0].SHA256) {
-            throw 'Launcher build changed. Rebuild it before launch.'
+    if ($InstalledLauncher) {
+        $support = & "$PSScriptRoot/Test-LauncherSupport.ps1" -Directory (Split-Path $Launcher)
+        if (!$support.CanRequestNoWait) {
+            throw "Installed XIVLauncher $($support.Version) cannot request --no-wait. Game was not launched."
+        }
+    } else {
+        $build = if ($Display -eq 'launcher') {'DisplayLauncher'} else {'SurfaceLauncher'}
+        $dir = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/$build").Path
+        $Launcher = Join-Path $dir 'XIVLauncher.exe'
+        $info = Get-Content -LiteralPath "$dir/build-info.json" -Raw | ConvertFrom-Json
+        if ($Display -eq 'launcher' -and !$info.display) {throw 'Build the dedicated launcher with -WithDisplay.'}
+        if ($info.commit -cne '7caafa6066a9312eb661682efbb0ebfec015d8af') {throw 'Unsupported launcher revision'}
+        foreach ($file in 'XIVLauncher.exe','XIVLauncher.dll','XIVLauncher.Common.Windows.dll','XIVLauncher.Common.dll','System.Text.Json.dll','coreclr.dll') {
+            $expected = @($info.files | Where-Object Name -ceq $file)
+            if ($expected.Count -ne 1 -or (Get-FileHash -LiteralPath "$dir/$file").Hash -ne $expected[0].SHA256) {
+                throw 'Launcher build changed. Rebuild it before launch.'
+            }
         }
     }
     $package = Join-Path $PSScriptRoot '../artifacts/SurfaceTrial/Renderer/ReShade64.dll'
@@ -77,27 +91,29 @@ foreach ($n in 'movie','sqpack') {
     if ($folder.LinkType -ne 'Junction' -or $folder.LinkTarget -ne "$($meta.GameRoot)\game\$n") {throw "Wrong $n folder"}
 }
 if ($ValidateOnly) {Write-Host "Trial preflight passed. Windowless=$([bool]$meta.Windowless). No launch."; return}
-$old = $env:XIVHEADLESS_DRIVER
-$oldSurface = $env:XIVHEADLESS_SURFACE
-$oldUpdate = $env:XL_NOAUTOUPDATE
-$oldHide = $env:XIVHEADLESS_HIDE
-try {
-    $env:XIVHEADLESS_DRIVER = if ($Mode -ne 'Normal') {$Mode.ToLowerInvariant()} else {$null}
-    $env:XIVHEADLESS_HIDE = if ($Mode -ne 'Normal' -and !$KeepWindow -and !$meta.Windowless) {'1'} else {$null}
-    $env:XIVHEADLESS_SURFACE = if ($meta.Windowless) {'composition'} else {$null}
-    if ($meta.Windowless) {
-        # Keep the private build on this revision for this one process. Game updates are unchanged.
-        $env:XL_NOAUTOUPDATE = 'true'
-        Write-Host 'Private upstream launcher build. Use manual sign-in only.'
-    }
-    $options = @('--roamingPath',('"' + $profile + '"'))
-    if ($PrepareLogin -or $ManualLogin) {$options += '--noautologin'}
-    Write-Host 'Use XIVLauncher for authentication. Cancel if an update or repair is requested.'
-    $p = Start-Process -FilePath $Launcher -ArgumentList $options -WorkingDirectory (Split-Path $Launcher) -WindowStyle Normal -PassThru
-    Write-Host "Trial launcher PID $($p.Id)"
-} finally {
-    $env:XIVHEADLESS_DRIVER = $old
-    $env:XIVHEADLESS_HIDE = $oldHide
-    $env:XIVHEADLESS_SURFACE = $oldSurface
-    if ($meta.Windowless) { $env:XL_NOAUTOUPDATE = $oldUpdate }
+# Only the launcher child inherits the renderer selection, even on launch failure.
+$start = [Diagnostics.ProcessStartInfo]::new($Launcher)
+$start.UseShellExecute = $false
+$start.WorkingDirectory = Split-Path $Launcher
+$start.WindowStyle = [Diagnostics.ProcessWindowStyle]::Normal
+foreach ($key in 'XIVHEADLESS_DRIVER','XIVHEADLESS_HIDE','XIVHEADLESS_SURFACE','XIVHEADLESS_DISPLAY') {
+    $null = $start.Environment.Remove($key)
 }
+if ($Mode -ne 'Normal') {
+    $start.Environment['XIVHEADLESS_DRIVER'] = $Mode.ToLowerInvariant()
+    if (!$KeepWindow -and !$meta.Windowless) { $start.Environment['XIVHEADLESS_HIDE'] = '1' }
+}
+if ($meta.Windowless) {
+    if ($Display -and $Display -ne 'launcher') { $start.Environment['XIVHEADLESS_DISPLAY'] = $Display.ToLowerInvariant() }
+    $start.Environment['XIVHEADLESS_SURFACE'] = 'composition'
+    if (!$InstalledLauncher) {
+        $start.Environment['XL_NOAUTOUPDATE'] = 'true'
+        Write-Host 'Private launcher build. Use manual sign-in only.'
+    }
+}
+$start.ArgumentList.Add('--roamingPath')
+$start.ArgumentList.Add($profile)
+if ($PrepareLogin -or $ManualLogin) { $start.ArgumentList.Add('--noautologin') }
+Write-Host 'Use XIVLauncher for authentication. Cancel if an update or repair is requested.'
+$p = [Diagnostics.Process]::Start($start)
+Write-Host "Trial launcher PID $($p.Id)"

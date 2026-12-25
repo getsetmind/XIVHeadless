@@ -1,5 +1,5 @@
 // The optional windowless renderer is confined to the local trial and its
-// compatibility probe. No display state is shared with other processes.
+// compatibility probe. Only switchable mode publishes preview frames.
 #pragma once
 #include <atomic>
 #include <cwchar>
@@ -11,6 +11,16 @@ struct report {
     unsigned schema, requests, width, height, generation, output_is_null, live_game_windows, frame;
 };
 static_assert(sizeof(report) == 32);
+enum class policy { legacy, fixed, switchable };
+inline policy selected() noexcept {
+    static const policy mode = [] {
+        wchar_t value[32]{};
+        const DWORD len = GetEnvironmentVariableW(L"XIVHEADLESS_DISPLAY",value,32);
+        if (!len) return policy::legacy;
+        return len == 10 && !wcscmp(value,L"switchable") ? policy::switchable : policy::fixed;
+    }();
+    return mode;
+}
 inline bool enabled() noexcept {
     static const bool active = []() {
         wchar_t name[MAX_PATH]{}, opt[24]{}, driver[24]{};

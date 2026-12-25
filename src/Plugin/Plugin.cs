@@ -34,8 +34,9 @@ public sealed class Plugin : IDalamudPlugin
 
     // Only the SDK build whose typed fields have been checked here may access the renderer.
     private static readonly bool KnownLayout = typeof(Manager).Assembly
-        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        .EndsWith("8de5337fa4288a68ff049247619d52a4c92fbaaa", StringComparison.Ordinal) == true;
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion is
+        "1.0.0+8de5337fa4288a68ff049247619d52a4c92fbaaa" or
+        "1.0.0+1f97c64bc2a89ffae4b64cb3eb19551c1b2a708e";
 
     public Plugin(IDalamudPluginInterface pi, IFramework framework, ICommandManager commands, IClientState client,
         ICondition condition, IObjectTable objects, ITargetManager targets, IPartyList party, IGameGui gui,

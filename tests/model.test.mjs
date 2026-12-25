@@ -1,6 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { camera, Timeline, decode, diff, renderLabel, phaseLabel } from '../src/Observer/wwwroot/model.js'
+import {
+  isEnemy,
+  battleDetails,
+  attention,
+  nearbyItems,
+  relativeHeight,
+  visibleAddons,
+  Roster,
+  displayMode,
+  camera,
+  Timeline,
+  decode,
+  diff,
+  renderLabel,
+  phaseLabel,
+} from '../src/Observer/wwwroot/model.js'
 test('does not confuse title cinematics or an unknown lobby with a playable world', () => {
   const menu = { phase: 'title', lobbyScreen: 'title' }
   const movie = { phase: 'title', lobbyScreen: 'title-movie' }
@@ -111,4 +126,92 @@ test('surface decoding bounds-checks polygons', () => {
   const mesh = decode(new Float32Array([3, 0, 1, 1, 2, 1, 3, 4, 1, 5]).buffer)
   assert.equal(mesh[0].y, 1)
   assert.equal(mesh[0].vertices.length, 9)
+})
+test('session history stays with the process and character, never silently switches', () => {
+  const r = new Roster()
+  const packet = (key, name, pid) => ({
+    key,
+    pid,
+    world: { pid, phase: 'title', time: new Date().toISOString(), frame: 1, player: { name } },
+  })
+  const a = packet('1-a', 'Alpha', 1),
+    b = packet('2-b', 'Beta', 2)
+  r.update([a, b])
+  const first = r.active.timeline
+  first.seek(0)
+  r.selected = b.key
+  assert.equal(r.active.timeline.focus, null)
+  r.update([b, a])
+  r.selected = a.key
+  assert.equal(r.active.timeline, first)
+  r.update([packet('1-a', 'Gamma', 1), b])
+  assert.notEqual(r.active.timeline, first)
+  r.update([packet('1-c', 'Alpha', 1), b])
+  assert.equal(r.active, undefined)
+  assert.equal(r.sessions.size, 2)
+  assert.equal(displayMode({ windowless: true }, { forwardedDraws: 0, skippedDraws: 300 }), 'ヘッドレス')
+})
+test('only BattleNpc with an explicit hostile flag counts as an enemy', () => {
+  const enemy = {
+    kind: 'BattleNpc',
+    hostile: true,
+    name: 'Wolf',
+    position: point(0, 6, 0),
+    hp: 21,
+    maxHp: 100,
+    level: 5,
+    inCombat: true,
+    targetingMe: true,
+    cast: { elapsed: 2, total: 3.5 },
+  }
+  const nearby = [
+    enemy,
+    { ...enemy, hostile: false },
+    { ...enemy, hostile: undefined },
+    { ...enemy, kind: 'EventNpc' },
+  ]
+  assert.deepEqual(nearby.filter(isEnemy), [enemy])
+  assert.equal(nearbyItems({ nearby }, '戦闘', 'BattleNpc').length, 3)
+  assert.equal(nearbyItems({ nearby }, 'wolf', 'EventNpc').length, 1)
+  assert.match(battleDetails(enemy), /HP 21%.*自分を対象.*1.5秒/)
+  assert.equal(relativeHeight({ position: point() }, enemy), '6.0 y 上')
+})
+test('search addon metadata by name or exact ID and avoid false alerts for shops', () => {
+  const s = {
+    addons: [
+      { name: 'SelectYesno', id: 13 },
+      { name: 'Shop', id: 3 },
+    ],
+    dialogs: [{ addon: 'Shop' }],
+  }
+  assert.equal(attention(s), '')
+  assert.equal(visibleAddons(s, 'YES')[0].id, 13)
+  assert.equal(visibleAddons(s, '3').length, 1)
+  s.dialogs.push({ addon: 'SelectYesno' })
+  assert.equal(attention(s), '確認待ち')
+  assert.equal(attention({ player: { hp: 29, maxHp: 100 } }), 'HP低下')
+  assert.equal(attention({ player: { hp: 30, maxHp: 100 } }), '')
+})
+test('replaying a cross-character event selects the right frame and rejects a replaced session', () => {
+  const r = new Roster()
+  const a = { key: 'a', pid: 1, world: world(1) },
+    b = { key: 'b', pid: 2, world: world(2) }
+  r.update([a, b])
+  const newest = r.events(true)[0]
+  assert.equal(r.events(false).length, 1)
+  assert.equal(r.revisit(newest), true)
+  assert.equal(r.active.pid, 2)
+  assert.equal(r.active.timeline.focus.s.frame, 2)
+  r.update([a])
+  assert.equal(r.revisit(newest), false)
+})
+test('distinguishes a confirmed 90002 from other lobby dialogs and a lost observer', () => {
+  const normal = { ...world(1), phase: 'title', dialogs: [{ addon: 'Dialogue', text: [] }] }
+  const lost = { ...normal, dialogs: [{ addon: 'Dialogue', text: ['90002'] }] }
+  assert.equal(attention(normal), '')
+  assert.equal(attention(null), '')
+  assert.equal(attention(lost), 'サーバー切断（90002）')
+  assert.deepEqual(diff(normal, lost), ['サーバー切断（90002）'])
+  assert.deepEqual(diff(lost, lost), [])
+  assert.equal(attention({ ...lost, phase: 'world' }), '')
 })

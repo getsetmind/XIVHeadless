@@ -1,6 +1,89 @@
 export const colors = { BattleNpc: '#f2ad78', Aetheryte: '#78caff', EventObj: '#d6baf2' }
-export const hue = (actor) => colors[actor.kind] || '#aec1d8'
-export const label = (actor) => actor.name || actor.kind
+export const isEnemy = (actor) => actor.kind === 'BattleNpc' && actor.hostile === true
+export const hue = (actor) => (isEnemy(actor) ? '#ff897a' : colors[actor.kind] || '#aec1d8')
+const kinds = {
+  EventNpc: 'NPC',
+  BattleNpc: '戦闘NPC',
+  Aetheryte: 'エーテライト',
+  EventObj: 'オブジェクト',
+  GatheringPoint: '採集場所',
+  Treasure: '宝箱',
+}
+export const kindLabel = (actor) => kinds[actor.kind] || actor.kind
+export const label = (actor) => actor.name || kindLabel(actor)
+const conditions = {
+  NormalConditions: '通常',
+  InCombat: '戦闘中',
+  Mounted: '騎乗中',
+  Flying: '飛行中',
+  Swimming: '遊泳中',
+  Diving: '潜水中',
+  Casting: '詠唱中',
+  BetweenAreas: 'エリア移動中',
+  BetweenAreas51: 'エリア移動中',
+  OccupiedInEvent: 'イベント中',
+  WatchingCutscene: 'カットシーン再生中',
+  BoundByDuty: 'コンテンツ中',
+  InDutyQueue: '参加待ち',
+  Dead: '戦闘不能',
+  Crafting: '製作中',
+  Gathering: '採集中',
+  Fishing: '釣り中',
+}
+export const conditionLabel = (key) => conditions[key] ?? key
+const dialogs = {
+  ContentsFinderConfirm: 'コンテンツ参加確認',
+  SelectYesno: '確認待ち',
+  SelectOk: '確認待ち',
+  Error: 'エラー',
+  Talk: '会話中',
+  Dialogue: 'メッセージ',
+  Shop: 'ショップ',
+  Request: '納品',
+  SelectString: '選択肢',
+  CutSceneSelectString: '選択肢',
+  SelectIconString: '選択肢',
+  JournalResult: '報酬選択',
+}
+export const dialogLabel = (key) => dialogs[key] ?? key
+function disconnected(s) {
+  return s?.phase === 'title' && s.dialogs?.some(d => d.addon === 'Dialogue' && d.text?.includes('90002'))
+}
+export function attention(s) {
+  if (disconnected(s)) return 'サーバー切断（90002）'
+  if (!s) return ''
+  for (const addon of ['Error', 'ContentsFinderConfirm', 'SelectYesno', 'SelectOk']) {
+    if (s.dialogs?.some((d) => d.addon === addon)) return dialogLabel(addon)
+  }
+  if (s.player?.maxHp > 0 && s.player.hp / s.player.maxHp < 0.3)
+    return s.player.hp === 0 ? '戦闘不能' : 'HP低下'
+  if (s.context?.freeSlots === 0) return '所持品満杯'
+  return ''
+}
+export function nearbyItems(s, query, kind) {
+  const q = query.trim().toLowerCase()
+  return (s?.nearby ?? []).filter(
+    (a) => (!kind || kind === a.kind) && [a.name, a.kind, kindLabel(a)].join(' ').toLowerCase().includes(q),
+  )
+}
+export function visibleAddons(s, query = '') {
+  const q = query.trim().toLowerCase()
+  return (s?.addons ?? []).filter((a) => a.name.toLowerCase().includes(q) || String(a.id) === q)
+}
+export function battleDetails(a) {
+  if (a.kind !== 'BattleNpc') return ''
+  const detail = []
+  if (a.level) detail.push('Lv.' + a.level)
+  if (a.maxHp > 0 && a.hp != null) detail.push('HP ' + Math.ceil((100 * a.hp) / a.maxHp) + '%')
+  if (a.targetingMe) detail.push('自分を対象')
+  else if (a.inCombat) detail.push('戦闘中')
+  if (a.cast) detail.push('詠唱中 ' + pos(Math.max(0, a.cast.total - a.cast.elapsed)) + '秒')
+  return detail.join('　')
+}
+export function relativeHeight(player, actor) {
+  const delta = actor.position.y - player.position.y
+  return Math.abs(delta) < 0.05 ? '同じ高さ' : pos(Math.abs(delta)) + ' y ' + (delta > 0 ? '上' : '下')
+}
 export const pos = (value) => value.toFixed(1)
 export const stamp = (ms) =>
   new Date(ms).toLocaleTimeString('ja-JP', {
@@ -28,7 +111,7 @@ export function camera(origin, w, h, radius, yaw, pitch) {
 export function decode(data) {
   const a = new Float32Array(data)
   const polygons = []
-  for (let i = 0; i < a.length;) {
+  for (let i = 0; i < a.length; ) {
     const count = a[i++]
     if (!Number.isInteger(count) || count < 3 || count > 32 || i + count * 3 > a.length)
       throw new Error('surface')
@@ -56,6 +139,7 @@ export function renderLabel(g) {
 }
 export function phaseLabel(s) {
   if (!s) return '接続待ち'
+  if (disconnected(s)) return 'サーバー切断（90002）'
   if (s.phase === 'world') return s.territory || 'エリアを確認中'
   if (s.phase === 'loading') return 'エリア移動中'
   return (
@@ -73,6 +157,7 @@ export function phaseLabel(s) {
 export function diff(old, value) {
   if (
     !old ||
+    disconnected(old) !== disconnected(value) ||
     old.phase !== value.phase ||
     old.territoryId !== value.territoryId ||
     old.lobbyScreen !== value.lobbyScreen
@@ -88,8 +173,12 @@ export function diff(old, value) {
   if (!!old.navigation?.busy !== !!value.navigation?.busy)
     lines.push(value.navigation?.busy ? '経路処理を開始' : '経路処理を終了')
   for (const d of value.dialogs)
-    if (!old.dialogs.some((p) => p.addon === d.addon)) lines.push('UI　' + d.addon)
-  for (const f of value.conditions) if (!old.conditions.includes(f)) lines.push('状態　' + f)
+    if (!old.dialogs.some((p) => p.addon === d.addon)) lines.push(dialogLabel(d.addon))
+  for (const f of value.conditions) if (!old.conditions.includes(f)) lines.push(conditionLabel(f))
+  if (old.conditions.includes('InCombat') && !value.conditions.includes('InCombat')) lines.push('戦闘終了')
+  const notice = attention(value)
+  if (notice && notice !== attention(old) && !lines.includes(notice)) lines.push(notice)
+  if (old.context?.freeSlots === 0 && value.context?.freeSlots > 0) lines.push('所持品に空きができました')
   if (value.player?.cast && old.player?.cast?.actionId !== value.player.cast.actionId)
     lines.push('詠唱　#' + value.player.cast.actionId)
   return lines
@@ -170,4 +259,64 @@ export class Timeline {
     }
     return points
   }
+}
+
+// A restarted process gets a new key even when Windows reuses the PID.
+export class Roster {
+  sessions = new Map()
+  selected = null
+  update(packets) {
+    const keys = new Set(packets.map((p) => p.key))
+    for (const key of this.sessions.keys()) if (!keys.has(key)) this.sessions.delete(key)
+    for (const { key, pid, world } of packets) {
+      const name = world?.player?.name
+      let row = this.sessions.get(key)
+      if (!row || (name && row.name && name !== row.name)) {
+        row = {
+          key,
+          pid,
+          timeline: new Timeline(),
+          name: '',
+          filter: '',
+          kind: '',
+          panel: 'near',
+          addon: null,
+          addonQuery: '',
+          enemyQuery: '',
+        }
+        this.sessions.set(key, row)
+      }
+      row.online = !!world
+      if (name) row.name = name
+      if (world) row.timeline.push(world)
+    }
+    if (this.selected === null && packets.length)
+      this.selected = packets.find((p) => p.world)?.key ?? packets[0].key
+  }
+  get active() {
+    return this.sessions.get(this.selected)
+  }
+  events(all) {
+    const rows = all ? [...this.sessions.values()] : this.active ? [this.active] : []
+    return rows
+      .flatMap((row) => row.timeline.events.map((event) => ({ row, ...event })))
+      .sort((a, b) => b.frame.ms - a.frame.ms)
+      .slice(0, 60)
+  }
+  revisit({ row, frame }) {
+    if (this.sessions.get(row.key) !== row) return false
+    const index = row.timeline.frames.indexOf(frame)
+    if (index < 0) return false
+    this.selected = row.key
+    row.timeline.seek(index)
+    return true
+  }
+}
+
+export function displayMode(graphics, rates) {
+  if (!graphics?.windowless) return renderLabel(graphics)
+  if (!rates) return 'ウィンドウなし'
+  if (rates.forwardedDraws === 0 && rates.skippedDraws > 0) return 'ヘッドレス'
+  if (rates.forwardedDraws > 0 && rates.skippedDraws > 0) return '間引き描画'
+  return 'ウィンドウなし'
 }

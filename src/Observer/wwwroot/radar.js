@@ -1,4 +1,4 @@
-import { camera, decode, hue, label, pos } from './model.js'
+import { camera, decode, hue, label, pos, isEnemy } from './model.js'
 const tau = 2 * Math.PI
 export class Radar {
   radius = 55
@@ -66,8 +66,9 @@ export class Radar {
     if (this.selected && a.distance > this.radius * 0.88) this.radius = Math.min(140, a.distance * 1.17)
     this.draw()
   }
-  async load(key) {
-    if (this.key === key) return
+  async load(key, session) {
+    if (this.key === key && this.session === session) return
+    this.session = session
     this.request?.abort()
     this.key = key
     this.polygons = []
@@ -77,9 +78,12 @@ export class Radar {
     const controller = (this.request = new AbortController())
     this.message = '地形を読み込み中'
     try {
-      const response = await fetch('/api/surface?map=' + encodeURIComponent(key), {
-        signal: controller.signal,
-      })
+      const response = await fetch(
+        '/api/surface?map=' + encodeURIComponent(key) + '&session=' + encodeURIComponent(session),
+        {
+          signal: controller.signal,
+        },
+      )
       if (!response.ok) throw new Error('No mesh')
       const data = await response.arrayBuffer()
       if (controller.signal.aborted) return
@@ -94,7 +98,7 @@ export class Radar {
     this.painted = ''
     this.draw()
   }
-  render(s, trail, items) {
+  render(s, trail, items, showTarget = true) {
     const canvas = this.canvas,
       w = canvas.clientWidth,
       h = canvas.clientHeight
@@ -196,17 +200,32 @@ export class Radar {
     const labels = [],
       near = []
     const actors = [...items]
-    if (s.target && !actors.some((a) => a.id === s.target.id)) actors.push(s.target)
+    if (showTarget && s.target && !actors.some((a) => a.id === s.target.id)) actors.push(s.target)
     for (const a of actors.reverse()) {
       const [x, y] = cam.at(a.position)
       if (x < 0 || x > w || y < 0 || y > h) continue
       const selected = a.id === this.selected || a.id === s.target?.id
       this.hits.unshift({ id: a.id, x, y })
+      if (a.id === this.selected) {
+        ctx.save()
+        ctx.strokeStyle = '#e9eff6b0'
+        ctx.setLineDash([4, 4])
+        ctx.beginPath()
+        ctx.moveTo(w / 2, h / 2)
+        ctx.lineTo(x, y)
+        ctx.stroke()
+        ctx.restore()
+      }
       ctx.lineWidth = 1.6
       ctx.fillStyle = hue(a)
       ctx.strokeStyle = '#07111b'
       ctx.beginPath()
-      if (a.kind === 'Aetheryte') {
+      if (isEnemy(a)) {
+        ctx.moveTo(x - 6, y - 4)
+        ctx.lineTo(x + 6, y - 4)
+        ctx.lineTo(x, y + 6)
+        ctx.closePath()
+      } else if (a.kind === 'Aetheryte') {
         ctx.moveTo(x, y - 7)
         ctx.lineTo(x + 5, y)
         ctx.lineTo(x, y + 7)
@@ -215,6 +234,12 @@ export class Radar {
       } else ctx.arc(x, y, selected ? 5 : 3.7, 0, tau)
       ctx.fill()
       ctx.stroke()
+      if (isEnemy(a) && a.maxHp > 0 && (selected || a.inCombat || a.hp < a.maxHp)) {
+        ctx.fillStyle = '#07111b'
+        ctx.fillRect(x - 15, y - 14, 30, 5)
+        ctx.fillStyle = '#ff897a'
+        ctx.fillRect(x - 14, y - 13, 28 * Math.min(1, a.hp / a.maxHp), 3)
+      }
       if (selected) {
         ctx.beginPath()
         ctx.arc(x, y, 10, 0, tau)

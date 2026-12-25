@@ -472,3 +472,168 @@ summary:hover {
     transition: none !important;
   }
 }
+
+/* Keep the map central. On smaller screens the roster becomes a horizontal strip. */
+main { grid-template-columns: clamp(196px, 17vw, 250px) minmax(0, 1fr) clamp(300px, 26vw, 395px) }
+#roster {
+  min-height: 0;
+  overflow: auto;
+  background: var(--panel);
+  border-right: 1px solid var(--edge);
+}
+.roster-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--edge);
+}
+#total { color: var(--accent); font: 14px var(--number) }
+#waiting { padding: 0 16px; font-size: 13px; color: var(--grey) }
+#sessions button {
+  display: grid;
+  width: 100%;
+  gap: 3px;
+  padding: 13px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--edge);
+  border-radius: 0;
+  text-align: left;
+  background: transparent;
+  outline-offset: -3px;
+}
+#sessions button:hover { background: #182534 }
+#sessions button[aria-pressed=true] { background: #143030; box-shadow: inset 3px 0 var(--accent) }
+#sessions button > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden }
+#sessions b { font-size: 14px }
+#sessions b::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 8px 2px 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+#sessions [data-status=offline] b::before { background: var(--grey) }
+#sessions [data-status=notice] b::before { background: #ffb968 }
+#sessions [data-status=notice] em { color: #ffb968 }
+#sessions span { color: var(--ink) }
+#sessions small, #sessions em { color: var(--grey); font-size: 12px; font-style: normal }
+#sessions em:empty { display: none }
+@media (max-width: 1100px), (max-height: 580px) {
+  main { grid-template-columns: minmax(0,1fr) 300px; grid-template-rows: auto minmax(0,1fr) }
+  #roster { grid-column: 1 / -1; display: flex; align-items: stretch; border-bottom: 1px solid var(--edge) }
+  .roster-title { display: none }
+  #sessions { display: flex }
+  #sessions button { width: 194px; flex: none; border-right: 1px solid var(--edge); padding: 8px 12px; gap: 0 }
+  #waiting { flex: none }
+}
+
+/* The map carries the strongest colors. Surrounding controls share one baseline. */
+:root { line-break: strict; --warning: #f1bc78; --muted: #92a3b7 }
+header { height: 56px; padding-inline: 20px }
+header svg { width: 24px; height: 24px; color: var(--grey) }
+strong, h1 { font-size: 18px; letter-spacing: 0; font-weight: 600 }
+h1 { margin-bottom: 4px }
+h2 { font-size: 14px; font-weight: 600 }
+#identity { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600 }
+#connection, #render, #clock { flex: none }
+#connection { margin: 0 }
+#connection:before { width: 8px; height: 8px; margin: 0 8px 0 0 }
+#clock { padding-left: 16px; margin-left: 4px }
+#nav, #connection[data-state='live'] { color: var(--grey) }
+.bar { padding: 12px 16px; gap: 8px }
+#roster { scrollbar-width: thin }
+.roster-title { padding: 16px; border-bottom: none }
+#attention { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 16px; border: 0; border-block: 1px solid var(--edge); border-radius: 0; background: transparent; color: var(--grey); outline-offset: -2px }
+#attention[aria-pressed=true], #attention:hover { background: #1d2732; color: var(--ink) }
+#attention-count { font: 14px var(--number); color: var(--warning) }
+#sessions button { padding: 12px 16px; gap: 4px }
+#sessions b { font-weight: 600 }
+#sessions b::before { width: 8px; height: 8px; background: #94adba }
+#sessions button[aria-pressed=true] b::before { background: var(--accent) }
+#sessions button[data-status=notice] b::before { background: var(--warning) }
+#sessions [data-status=offline] b::before { background: transparent; box-shadow: inset 0 0 0 1px var(--grey) }
+#sessions small { font: 13px var(--number) }
+#sessions [data-status=notice] em { color: var(--warning) }
+#inspect {
+  position: absolute; top: 12px; left: 12px; max-width: min(80%,420px);
+  padding: 8px 64px 8px 12px; background: #0c1118f2; border-left: 2px solid var(--accent);
+  font-size: 13px; line-height: 20px; overflow-wrap: anywhere;
+}
+#object-kind { margin-left: 12px; color: var(--grey) }
+#object-position { color: #cad6df }
+#clear-object { position: absolute; top: 8px; right: 8px; padding: 4px 8px }
+#mapnote { padding: 4px 8px; font-size: 12px }
+.scrubber { padding: 8px 16px }
+#logbar, .tabs, .search { display: flex; align-items: center; gap: 8px }
+#logbar { padding: 4px 16px; border-bottom: 1px solid var(--edge); flex-shrink: 0 }
+#logbar h2 { margin-right: 8px }
+#logbar button, .tabs button {
+  padding: 8px; border: 0; border-radius: 0; background: transparent; color: var(--grey);
+  white-space: nowrap;
+}
+#logbar button:hover, .tabs button:hover { color: var(--ink) }
+#logbar button[aria-pressed=true], .tabs button[aria-pressed=true] {
+  color: var(--ink); box-shadow: inset 0 -2px var(--accent);
+}
+#span { font: 12px var(--number); color: var(--muted) }
+#events { height: clamp(80px, 14vh, 156px); padding: 4px 0; scrollbar-width: thin; color: var(--grey); text-indent: 16px }
+#events button {
+  display: grid; grid-template-columns: 64px minmax(84px, 26%) minmax(0,1fr);
+  gap: 12px; align-items: center; padding: 4px 16px; line-height: 20px; border-radius: 0;
+  outline-offset: -2px; text-indent: 0;
+}
+#events button:hover, #events button[aria-pressed=true] { background: #182632; color: var(--accent) }
+#events time { margin: 0; color: var(--muted) }
+#events span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+#events span:last-child { color: var(--ink) }
+#vitals { padding: 16px }
+.actors { padding: 0 16px; gap: 8px }
+.tabs { border-bottom: 1px solid var(--edge); justify-content: space-between; gap: 0 }
+.tabs button { padding: 12px 8px; flex: 1 }
+.tabs span { color: var(--muted); margin-left: 4px; font: 12px var(--number) }
+.search { margin-top: 4px }
+#kind, #filter { min-width: 0; padding: 4px 8px; height: 36px; font: inherit; font-size: 13px }
+#filter { flex: 1 }
+#kind { max-width: 43%; background: var(--bg); color: var(--ink); border: 1px solid var(--edge); border-radius: 4px }
+#scope, #addon-meta { color: var(--grey); font-size: 12px }
+#addon-info { border-block: 1px solid var(--edge); padding: 8px 0; overflow-wrap: anywhere }
+#addon-layout { height: clamp(48px, 10vh, 104px); display: block; margin: 8px auto 0; max-width: 100%; background: var(--bg); outline: 1px solid var(--edge) }
+#addon-bounds { fill: #61e1c72b; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke }
+#list { margin: 0 -8px; min-height: 64px; font-size: 13px }
+#list button { padding: 8px; gap: 12px; outline-offset: -2px }
+#list .name { min-width: 0 }
+#list small { display: block; white-space: normal; color: var(--grey); font-size: 12px; margin-top: 4px }
+.symbol { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none }
+.symbol.Aetheryte { transform: rotate(45deg); border-radius: 0 }
+.symbol.hostile { color: #ff897a; width: 10px; clip-path: polygon(0 0,100% 0,50% 100%); border-radius: 0 }
+footer { padding: 12px 16px }
+footer span { font-size: 12px !important }
+@media (max-width: 1100px), (max-height: 580px) {
+  #attention { width: auto; flex: none; flex-direction: column; justify-content: center; padding: 8px 12px }
+  #sessions button { padding: 8px 12px; gap: 0 }
+  #sessions { min-height: 84px }
+}
+@media (max-height: 760px) and (min-width: 781px) {
+  aside { overflow-y: auto }
+  .actors { min-height: 340px }
+  #events { height: 80px }
+}
+@media (max-width: 780px) {
+  #list { flex: auto }
+  #span { display: none }
+  header { padding: 0 12px; gap: 8px }
+  #render { display: none }
+  strong { font-size: 16px }
+  #events button { grid-template-columns: 60px minmax(72px, 28%) 1fr; gap: 8px; padding-inline: 12px }
+  #logbar { padding-inline: 12px }
+  #inspect { left: 8px; top: 8px }
+}
+@media (max-width: 400px) {
+  header svg { display: none }
+  .scrubber { gap: 4px; padding-inline: 8px }
+  .scrubber button { padding-inline: 8px }
+}

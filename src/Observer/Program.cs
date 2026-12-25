@@ -20,9 +20,17 @@ try
         xh [--pid PID] verify-null        require the active NULL device in a live world
         xh --pid PID verify-surface       verify in-world composition without a game HWND
         xh [--pid PID] watch [SECONDS]    stream JSON lines (5 Hz)
+        xh serve-all [PORT]              observe all local XIVHeadless games
         xh [--pid PID] serve [PORT]       loopback observer (default 17351)
         xh [--pid PID] check [PORT]       local live integration test, then stop
         """);
+        return 0;
+    }
+    if (args is ["serve-all"] or ["serve-all", _])
+    {
+        int listen = args.Length == 1 ? 17351 : int.Parse(args[1]);
+        if (listen is < 1024 or > 65535) throw new ArgumentException("Invalid port");
+        await Dashboard.Serve(0, listen, stop.Token);
         return 0;
     }
     bool explicitSession = args is ["--pid", _, ..];

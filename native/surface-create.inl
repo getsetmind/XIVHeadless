@@ -34,6 +34,8 @@ if (xiv::surface::matches(pDesc->OutputWindow)) {
         return DXGI_ERROR_UNSUPPORTED;
     xiv::surface::width = actual.BufferDesc.Width;
     xiv::surface::height = actual.BufferDesc.Height;
+    reinterpret_cast<D3D11Device *>(device_proxy.get())->_xiv_gate.suppress =
+        xiv::surface::selected() != xiv::surface::policy::legacy;
     ++xiv::surface::generation;
     reshade::log::message(reshade::log::level::info,"XIVHeadless: composition chain %ux%u, OutputWindow=NULL, FFXIVGAME windows=%u.",
         actual.BufferDesc.Width, actual.BufferDesc.Height,xiv::surface::window_count());

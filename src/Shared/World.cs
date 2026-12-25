@@ -19,9 +19,11 @@ internal sealed record Point(float X, float Y, float Z);
 internal sealed record Cast(uint ActionId, float Elapsed, float Total);
 internal sealed record Effect(uint Id, float Remaining);
 internal sealed record Actor(string Id, string Name, string Kind, Point Position, float Rotation,
-    bool Targetable, float Distance, uint? Hp = null, uint? MaxHp = null, Cast? Cast = null);
+    bool Targetable, float Distance, uint? Hp = null, uint? MaxHp = null, Cast? Cast = null,
+    bool? Hostile = null, int? Level = null, bool? InCombat = null, bool? TargetingMe = null);
+internal sealed record AddonInfo(string Name, int Id, int X, int Y, int Width, int Height, int Values);
 internal sealed record Hero(Point Position, float Rotation, string Job, int Level, uint Hp, uint MaxHp,
-    uint Mp, uint MaxMp, Cast? Cast, Effect[] Effects);
+    uint Mp, uint MaxMp, Cast? Cast, Effect[] Effects, string? Name = null);
 internal sealed record PartyMember(int Slot, string Job, uint Hp, uint MaxHp);
 internal sealed record Dialog(string Addon, string[] Text);
 internal sealed record Navigation(string Mode, bool Busy, int Pending);
@@ -48,7 +50,7 @@ internal sealed record World(int Version, int Pid, long Frame, DateTimeOffset Ti
     uint TerritoryId, string Territory, Hero? Player, Actor? Target, string[] Conditions,
     Actor[] Nearby, PartyMember[] Party, Dialog[] Dialogs, Navigation? Navigation,
     Graphics Graphics, string[] Missing, long SampleMicroseconds, long? NearbyAgeMs, string? MapKey = null,
-    Point[]? Waypoints = null, Context? Context = null, long? ContextAgeMs = null)
+    Point[]? Waypoints = null, Context? Context = null, long? ContextAgeMs = null, AddonInfo[]? Addons = null)
 {
     public string? LobbyScreen
     {

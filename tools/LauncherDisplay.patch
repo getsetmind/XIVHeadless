@@ -1,0 +1,65 @@
+diff --git a/src/XIVLauncher/Settings/ILauncherSettingsV3.cs b/src/XIVLauncher/Settings/ILauncherSettingsV3.cs
+index b6989f1..ca2f2bd 100644
+--- a/src/XIVLauncher/Settings/ILauncherSettingsV3.cs
++++ b/src/XIVLauncher/Settings/ILauncherSettingsV3.cs
+@@ -16,6 +16,7 @@ namespace XIVLauncher.Settings
+         List<AddonEntry> AddonList { get; set; }
+         bool UniqueIdCacheEnabled { get; set; }
+         string AdditionalLaunchArgs { get; set; }
++        bool HeadlessFixed { get; set; }
+         string AdditionalInjectorArgs { get; set; }
+         bool InGameAddonEnabled { get; set; }
+         DalamudLoadMethod? InGameAddonLoadMethod { get; set; }
+diff --git a/src/XIVLauncher/Windows/SettingsControl.xaml b/src/XIVLauncher/Windows/SettingsControl.xaml
+index 0bb18bc..6b0f831 100644
+--- a/src/XIVLauncher/Windows/SettingsControl.xaml
++++ b/src/XIVLauncher/Windows/SettingsControl.xaml
+@@ -83,6 +83,14 @@
+             </TabItem>
+             <TabItem Header="{Binding SettingsGameSettingsLoc}">
+                 <StackPanel Margin="10,10,0,0">
++                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
++                        <TextBlock Text="XIVHeadless" VerticalAlignment="Center" Margin="0,0,16,0" />
++                        <ComboBox x:Name="HeadlessMode" Width="330" SelectedIndex="0"
++                                  Foreground="{DynamicResource MaterialDesignBody}">
++                            <ComboBoxItem>切替モード（ヘッドレス ⇄ 5フレームに1回描画）</ComboBoxItem>
++                            <ComboBoxItem>完全ヘッドレス（描画なし）</ComboBoxItem>
++                        </ComboBox>
++                    </StackPanel>
+                     <CheckBox x:Name="IsFreeTrialCheckbox" Click="IsFreeTrialCheckbox_OnClick"
+                               Content="{Binding IsFreeTrialLoc}" Foreground="{DynamicResource MaterialDesignBody}"
+                               HorizontalAlignment="Left" Margin="0,0,0,15" />
+diff --git a/src/XIVLauncher/Windows/SettingsControl.xaml.cs b/src/XIVLauncher/Windows/SettingsControl.xaml.cs
+index cffcb8f..0daffd2 100644
+--- a/src/XIVLauncher/Windows/SettingsControl.xaml.cs
++++ b/src/XIVLauncher/Windows/SettingsControl.xaml.cs
+@@ -92,6 +92,7 @@ namespace XIVLauncher.Windows
+             if (App.Settings.PatchPath != null)
+                 ViewModel.PatchPath = App.Settings.PatchPath.FullName;
+
++            HeadlessMode.SelectedIndex = App.Settings.HeadlessFixed ? 1 : 0;
+             LanguageComboBox.SelectedIndex = (int) App.Settings.Language.GetValueOrDefault(ClientLanguage.English);
+             LauncherLanguageComboBox.SelectedIndex = (int) App.Settings.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English);
+             LauncherLanguageNoticeTextBlock.Visibility = Visibility.Hidden;
+@@ -134,6 +135,7 @@ namespace XIVLauncher.Windows
+             App.Settings.GamePath = !string.IsNullOrEmpty(ViewModel.GamePath) ? new DirectoryInfo(ViewModel.GamePath) : null;
+             App.Settings.PatchPath = !string.IsNullOrEmpty(ViewModel.PatchPath) ? new DirectoryInfo(ViewModel.PatchPath) : null;
+
++            App.Settings.HeadlessFixed = HeadlessMode.SelectedIndex == 1;
+             App.Settings.Language = (ClientLanguage)LanguageComboBox.SelectedIndex;
+             // Keep the notice visible if LauncherLanguage has changed
+             if (App.Settings.LauncherLanguage == (LauncherLanguage)LauncherLanguageComboBox.SelectedIndex)
+diff --git a/src/XIVLauncher/Windows/ViewModel/MainWindowViewModel.cs b/src/XIVLauncher/Windows/ViewModel/MainWindowViewModel.cs
+index 7ad616e..31c9bd9 100644
+--- a/src/XIVLauncher/Windows/ViewModel/MainWindowViewModel.cs
++++ b/src/XIVLauncher/Windows/ViewModel/MainWindowViewModel.cs
+@@ -1163,6 +1163,9 @@ namespace XIVLauncher.Windows.ViewModel
+                 }
+             }
+
++            if (Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") == "composition")
++                Environment.SetEnvironmentVariable("XIVHEADLESS_DISPLAY", App.Settings.HeadlessFixed ? "fixed" : "switchable");
++
+             var gameRunner = new WindowsGameRunner(dalamudLauncher, dalamudOk);
+
+             // We won't do any sanity checks here anymore, since that should be handled in StartLogin

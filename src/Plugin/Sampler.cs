@@ -25,6 +25,8 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
     private readonly ICallGateSubscriber<object> nav = pi.GetIpcSubscriber<object>("NavAdapter.MCP.Status");
     private readonly ICallGateSubscriber<List<Vector3>> route = pi.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints");
     private Actor[] nearby = [];
+    private AddonInfo[]? visibleAddons;
+    private long nextAddons;
     private string? mapKey;
     private Context? context;
     private long lastContext;
@@ -80,8 +82,8 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
             }
             hero = new(Pos(position), me.Rotation, me.ClassJob.ValueNullable?.Abbreviation.ToString() ?? "?",
                 me.Level, me.CurrentHp, me.MaxHp, me.CurrentMp, me.MaxMp, CurrentCast(me),
-                me.StatusList.Take(60).Select(x => new Effect(x.StatusId, float.IsFinite(x.RemainingTime) ? x.RemainingTime : 0)).ToArray());
-            try { if (targets.Target is { } t) target = Describe(t, position); }
+                me.StatusList.Take(60).Select(x => new Effect(x.StatusId, float.IsFinite(x.RemainingTime) ? x.RemainingTime : 0)).ToArray(), me.Name.TextValue);
+            try { if (targets.Target is { } t) target = Describe(t, position, me.GameObjectId); }
             catch { missing.Add("target"); }
             if (lastNearby < 0 || now - lastNearby >= 200)
             {
@@ -93,7 +95,7 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
                         if (actor is IPlayerCharacter || actor.ObjectKind is ObjectKind.Companion or ObjectKind.Mount ||
                             actor.GameObjectId == me.GameObjectId || !actor.IsTargetable) continue;
                         if (Vector3.DistanceSquared(actor.Position, position) <= 100 * 100)
-                            result.Add(Describe(actor, position));
+                            result.Add(Describe(actor, position, me.GameObjectId));
                     }
                     nearby = result.OrderBy(x => x.Distance).Take(96).ToArray();
                     lastNearby = now;
@@ -147,25 +149,77 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
                             catch (NotImplementedException) { }
                         }
                     }
+                    if (knownLayout && phase == "title" && name == "Dialogue" && IsDisconnected())
+                        lines.Add("90002");
                     dialogs.Add(new(name, lines.ToArray()));
                 }
                 catch { missing.Add("dialog." + name); }
             }
+        if (phase != "world" || !knownLayout)
+        {
+            visibleAddons = null;
+            nextAddons = 0;
+        }
+        else if (now >= nextAddons)
+        {
+            nextAddons = now + 500;
+            try { visibleAddons = ReadAddons(); }
+            catch { visibleAddons = null; }
+        }
+        if (phase == "world" && visibleAddons == null) missing.Add("addons");
         return previous = new(Protocol.Version, Environment.ProcessId, frame, time, phase, territory, area,
             hero, target, flags, nearby, members, dialogs.ToArray(), navigation, graphics, missing.ToArray(),
             (long)Stopwatch.GetElapsedTime(started).TotalMicroseconds, lastNearby < 0 ? null : now - lastNearby, mapKey,
-            waypoints, context, context == null ? null : now - lastContext);
+            waypoints, context, context == null ? null : now - lastContext, visibleAddons);
+    }
+
+    // Only return the known error code. Never forward arbitrary lobby text.
+    private unsafe bool IsDisconnected()
+    {
+        var unit = gui.GetAddonByName<FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase>("Dialogue", 1);
+        if (unit == null || !unit->IsVisible || !unit->IsReady) return false;
+        foreach (var entry in unit->UldManager.Nodes)
+        {
+            FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* node = entry;
+            if (node == null || !node->IsVisible()) continue;
+            var text = node->GetAsAtkTextNode();
+            if (text != null && text->NodeText.ToString().Trim() == "90002") return true;
+        }
+        return false;
+    }
+
+    // The general inventory carries only UI metadata. Text is restricted to DialogNames above.
+    private static unsafe AddonInfo[]? ReadAddons()
+    {
+        var manager = FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager.Instance();
+        if (manager == null) return null;
+        var entries = manager->AllLoadedUnitsList.Entries;
+        int count = Math.Min(entries.Length, manager->AllLoadedUnitsList.Count);
+        List<AddonInfo> visible = [];
+        for (int i = 0; i < count && visible.Count < 160; ++i)
+        {
+            FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase* ptr = entries[i];
+            if (ptr == null) continue;
+            var addon = new Dalamud.Game.NativeWrapper.AtkUnitBasePtr((nint)ptr);
+            if (!addon.IsReady || !addon.IsVisible || string.IsNullOrWhiteSpace(addon.Name)) continue;
+            visible.Add(new(Limit(addon.Name, 64), addon.Id, addon.X, addon.Y,
+                (int)addon.ScaledWidth, (int)addon.ScaledHeight, addon.AtkValuesCount));
+        }
+        return visible.OrderBy(a => a.Name, StringComparer.Ordinal).ThenBy(a => a.Id).ToArray();
     }
 
     private static Point Pos(Vector3 p) => new(p.X, p.Y, p.Z);
     private static string Limit(string s, int n) => s.Length > n ? s[..n] : s;
     private static Cast? CurrentCast(IBattleChara b) => b.IsCasting ? new(b.CastActionId, b.CurrentCastTime, b.TotalCastTime) : null;
-    private static Actor Describe(IGameObject o, Vector3 position)
+    private static Actor Describe(IGameObject o, Vector3 position, ulong self)
     {
         var b = o as IBattleChara;
         bool player = o is IPlayerCharacter;
+        var npc = o as IBattleNpc;
         return new(player ? "player" : o.GameObjectId.ToString("X"), player ? "Player" : Limit(o.Name.TextValue, 96),
             o.ObjectKind.ToString(), Pos(o.Position), o.Rotation, o.IsTargetable, Vector3.Distance(position, o.Position),
-            b?.CurrentHp, b?.MaxHp, b == null ? null : CurrentCast(b));
+            b?.CurrentHp, b?.MaxHp, b == null ? null : CurrentCast(b),
+            npc?.StatusFlags.HasFlag(StatusFlags.Hostile), npc?.Level,
+            npc?.StatusFlags.HasFlag(StatusFlags.InCombat), npc == null ? null : npc.TargetObjectId == self);
     }
 }

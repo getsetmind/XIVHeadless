@@ -21,10 +21,16 @@
       >
         <path d="M16 2 29 9v14l-13 7L3 23V9Z M3 9l13 7 13-7 M16 16v14 M9.5 5.5l13 7v7" />
       </svg>
-      <strong>XIVHeadless</strong><span id="connection" role="status">接続中</span>
-      <span class="spacer"></span><span id="render">描画情報なし</span><span id="clock">--:--:--</span>
+      <strong>XIVHeadless</strong><span id="connection" role="status">接続中</span> <span id="identity"></span
+      ><span class="spacer"></span><span id="render">描画情報なし</span><span id="clock">--:--:--</span>
     </header>
     <main>
+      <nav id="roster" aria-label="キャラクター切替">
+        <div class="roster-title">キャラクター <span id="total">0</span></div>
+        <button id="attention" aria-pressed="false">要確認 <span id="attention-count">0</span></button>
+        <div id="sessions"></div>
+        <p id="waiting">ゲームの起動を待っています</p>
+      </nav>
       <section id="workspace" aria-label="地図と観測履歴">
         <div class="bar">
           <div class="area">
@@ -43,6 +49,11 @@
             aria-label="周囲の対象と歩行可能な地形。立体表示ではドラッグで回転します。"
           ></canvas>
           <div id="empty">ゲームからのデータを待っています</div>
+          <div id="inspect" hidden>
+            <div><b id="object-name"></b><span id="object-kind"></span></div>
+            <span id="object-position"></span>
+            <button id="clear-object" aria-label="対象の選択を解除">解除</button>
+          </div>
           <div id="mapnote"></div>
           <div id="dialog" hidden></div>
         </div>
@@ -50,6 +61,12 @@
           <button id="hold">一時停止</button><span id="elapsed">現在</span>
           <input id="history" type="range" min="0" max="1" value="1" aria-label="表示時点" />
           <button id="live" disabled>最新へ</button>
+        </div>
+        <div id="logbar">
+          <h2>履歴</h2>
+          <button id="all-events" aria-pressed="true">全キャラ</button>
+          <button id="own-events" aria-pressed="false">選択中のみ</button>
+          <span class="spacer"></span><span id="span"></span>
         </div>
         <div id="events" aria-label="変化の履歴"></div>
       </section>
@@ -86,17 +103,31 @@
           <div id="degraded" role="status"></div>
         </section>
         <section class="actors">
-          <div class="line">
-            <h2>周囲の対象</h2>
-            <span id="count"></span><span class="spacer"></span><span class="muted">100y 以内</span>
+          <div class="tabs" role="group" aria-label="観測対象">
+            <button id="near-tab" aria-pressed="true">周辺 <span id="count"></span></button>
+            <button id="enemy-tab" aria-pressed="false">敵 <span id="enemy-count"></span></button>
+            <button id="addon-tab" aria-pressed="false">Addon <span id="addon-count"></span></button>
           </div>
-          <input
-            id="filter"
-            type="search"
-            placeholder="名前・種類で検索"
-            aria-label="名前・種類で検索"
-            autocomplete="off"
-          />
+          <div class="search">
+            <select id="kind" aria-label="対象の種類">
+              <option value="">全種類</option>
+            </select>
+            <input
+              id="filter"
+              type="search"
+              placeholder="名前・種類で検索"
+              aria-label="名前・種類で検索"
+              autocomplete="off"
+            />
+          </div>
+          <div id="scope"></div>
+          <div id="addon-info" hidden>
+            <b id="addon-name"></b>
+            <div id="addon-meta"></div>
+            <svg id="addon-layout" role="img" aria-label="ゲーム画面内のAddon位置" viewBox="0 0 640 360">
+              <rect id="addon-bounds" />
+            </svg>
+          </div>
           <div id="list"></div>
         </section>
         <footer><span id="timing">—</span><span id="pid">—</span></footer>

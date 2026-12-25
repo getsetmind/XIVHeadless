@@ -17,6 +17,7 @@ static_assert(sizeof(stats) == 48);
 
 struct frame_gate {
     bool enabled = false;
+    std::atomic<bool> suppress{false};
     bool software = false;
     std::atomic<UINT64> frame{0}, until{0}, forwarded{0}, draws{0}, dispatches{0}, clears{0};
 
@@ -24,7 +25,7 @@ struct frame_gate {
         if (!enabled) return false;
         using namespace std;
         const UINT64 limit = until.load(memory_order_relaxed);
-        if (!limit || GetTickCount64() >= limit) {
+        if (!suppress.load(memory_order_relaxed) && (!limit || GetTickCount64() >= limit)) {
             if (kind == work::draw) forwarded.fetch_add(1, memory_order_relaxed);
             return false;
         }

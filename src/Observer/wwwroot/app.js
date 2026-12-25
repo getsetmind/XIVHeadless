@@ -1,11 +1,31 @@
-import { Timeline, stamp, pos, label, renderLabel, phaseLabel } from './model.js'
+import {
+  Timeline,
+  stamp,
+  pos,
+  label,
+  Roster,
+  displayMode,
+  phaseLabel,
+  kindLabel,
+  conditionLabel,
+  dialogLabel,
+  attention,
+  isEnemy,
+  nearbyItems,
+  visibleAddons,
+  battleDetails,
+  relativeHeight,
+} from './model.js'
 import { Radar } from './radar.js'
 
 const $ = (id) => document.getElementById(id)
 const put = (id, text) => {
   if ($(id).textContent !== text) $(id).textContent = text
 }
-const history = new Timeline()
+const roster = new Roster()
+const emptyHistory = new Timeline()
+let history = emptyHistory
+let active = null
 const rateNumber = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 })
 const radar = new Radar($('radar'), $('mapnote'), schedule)
 let currentList = '',
@@ -23,54 +43,216 @@ function schedule() {
   }
 }
 
-function list(items) {
-  const key = JSON.stringify([radar.selected, items.map((a) => [a.id, a.name, a.kind, pos(a.distance)])])
-  if (key === currentList) return
+const panels = ['near', 'enemy', 'addon']
+const queryField = { near: 'filter', enemy: 'enemyQuery', addon: 'addonQuery' }
+const addonKey = (a) => a.id + '/' + a.name
+let kindsKey = ''
+for (const tab of panels) {
+  $(tab + '-tab').onclick = () => {
+    if (!active) return
+    active.panel = tab
+    $('filter').value = active[queryField[tab]]
+    $('list').scrollTop = 0
+    radar.selected = null
+    schedule()
+  }
+}
+$('filter').oninput = () => {
+  if (active) active[queryField[active.panel]] = $('filter').value
+  schedule()
+}
+$('kind').onchange = () => {
+  if (active) active.kind = $('kind').value
+  schedule()
+}
+$('clear-object').onclick = () => {
+  radar.selected = null
+  schedule()
+}
+
+function inspectAddon(s, addon) {
+  $('addon-info').hidden = !addon
+  if (!addon) return
+  put('addon-name', addon.name + '　#' + addon.id)
+  put(
+    'addon-meta',
+    'X ' +
+      addon.x +
+      '　Y ' +
+      addon.y +
+      '　' +
+      addon.width +
+      ' × ' +
+      addon.height +
+      ' px　値 ' +
+      addon.values +
+      '件',
+  )
+  const surface = s.graphics.surface
+  const layout = $('addon-layout')
+  layout.style.display = surface?.width && surface.height && addon.width && addon.height ? '' : 'none'
+  if (!surface) return
+  layout.setAttribute('viewBox', '0 0 ' + surface.width + ' ' + surface.height)
+  for (const prop of ['x', 'y', 'width', 'height']) $('addon-bounds').setAttribute(prop, addon[prop])
+}
+
+function list(s) {
+  const panel = active?.panel ?? 'near'
+  const addon = panel === 'addon'
+  const query = $('filter').value
+  const all = s?.nearby ?? []
+  const enemies = all.filter(isEnemy)
+  const types = [...new Set(all.map((a) => a.kind))].sort()
+  if (active?.kind && !types.includes(active.kind)) types.push(active.kind)
+  if (types.join() !== kindsKey) {
+    kindsKey = types.join()
+    $('kind').replaceChildren(
+      new Option('全種類', ''),
+      ...types.map((kind) => new Option(kindLabel({ kind }), kind)),
+    )
+  }
+  $('kind').value = active?.kind ?? ''
+  $('kind').hidden = panel !== 'near'
+  $('filter').placeholder = addon ? 'Addon名・IDで検索' : '名前・種類で検索'
+  $('filter').setAttribute('aria-label', $('filter').placeholder)
+  for (const tab of panels) $(tab + '-tab').setAttribute('aria-pressed', String(tab === panel))
+  put('count', String(all.length))
+  put('enemy-count', String(enemies.length))
+  put('addon-count', s?.addons ? String(s.addons.length) : '—')
+  const items = addon
+    ? all
+    : nearbyItems(s, query, panel === 'near' ? active?.kind : '').filter(
+        (a) => panel !== 'enemy' || isEnemy(a),
+      )
+  const rows = addon ? visibleAddons(s, query) : items
+  const chosen = rows.find((a) => (addon ? addonKey(a) === active?.addon : a.id === radar.selected))
+  inspectAddon(s, addon ? chosen : null)
+  if (!addon && !chosen && radar.selected != null) radar.selected = null
+  const actor = addon ? items.find((a) => a.id === radar.selected) : chosen
+  $('inspect').hidden = !actor || !s?.player
+  if (actor && s?.player) {
+    put('object-name', label(actor))
+    put('object-kind', isEnemy(actor) ? '敵' : kindLabel(actor))
+    put(
+      'object-position',
+      [
+        pos(actor.distance) + ' y',
+        relativeHeight(s.player, actor),
+        battleDetails(actor),
+        actor.maxHp ? actor.hp.toLocaleString('ja-JP') + ' / ' + actor.maxHp.toLocaleString('ja-JP') : '',
+        actor.cast ? '詠唱 #' + actor.cast.actionId : '',
+      ]
+        .filter(Boolean)
+        .join('　'),
+    )
+  }
+  const scope = addon
+    ? '表示中のAddon'
+    : panel === 'enemy'
+      ? '敵対フラグあり・100y以内'
+      : '選択可能・100y以内'
+  put('scope', scope + '　' + rows.length + '件')
+  const key = JSON.stringify([
+    panel,
+    active?.addon,
+    radar.selected,
+    !!s,
+    !!s?.addons,
+    enemies.length,
+    rows.map((a) =>
+      addon ? addonKey(a) : [a.id, a.name, a.kind, a.hostile, pos(a.distance), battleDetails(a)],
+    ),
+  ])
+  if (key === currentList) return items
   currentList = key
   const box = $('list')
   const focused = box.contains(document.activeElement) ? document.activeElement.dataset.actor : null
-  const rows = items.map((a) => {
+  const scroll = box.scrollTop
+  const nodes = rows.map((a) => {
     const row = document.createElement('button')
-    row.dataset.actor = a.id
-    row.setAttribute('aria-pressed', String(radar.selected === a.id))
-    row.title = a.kind + '  X ' + pos(a.position.x) + '  Y ' + pos(a.position.y) + '  Z ' + pos(a.position.z)
-    const icon = document.createElement('span')
-    icon.className = 'symbol ' + a.kind
-    icon.textContent = a.kind === 'Aetheryte' ? '◆' : '●'
+    row.dataset.actor = addon ? addonKey(a) : a.id
+    row.setAttribute('aria-pressed', String(a === chosen))
+    if (!addon) {
+      const icon = document.createElement('span')
+      icon.className = 'symbol ' + (isEnemy(a) ? 'hostile' : a.kind)
+      icon.setAttribute('aria-hidden', 'true')
+      row.append(icon)
+    }
     const text = document.createElement('span')
     text.className = 'name'
-    text.textContent = label(a)
+    text.textContent = addon ? a.name : label(a)
+    const detail = addon ? '' : battleDetails(a)
+    if (detail) {
+      const extra = document.createElement('small')
+      extra.textContent = detail
+      text.append(extra)
+    }
     const distance = document.createElement('span')
     distance.className = 'distance'
-    distance.textContent = pos(a.distance) + ' y'
-    row.append(icon, text, distance)
-    row.onclick = () => radar.select(a)
+    distance.textContent = addon ? '#' + a.id : pos(a.distance) + ' y'
+    row.append(text, distance)
+    row.onclick = () => {
+      if (addon) {
+        active.addon = a === chosen ? null : addonKey(a)
+        schedule()
+      } else radar.select(a)
+    }
     return row
   })
-  const scroll = box.scrollTop
-  box.replaceChildren(...rows)
+  box.replaceChildren(...nodes)
+  if (!nodes.length)
+    box.textContent = !s
+      ? '接続待ち'
+      : addon && !s.addons
+        ? 'ワールド内で取得できます'
+        : panel === 'enemy' && !enemies.length
+          ? '範囲内に敵を検出していません'
+          : '該当する対象はありません'
   box.scrollTop = scroll
-  if (focused) rows.find((r) => r.dataset.actor === focused)?.focus({ preventScroll: true })
-  if (!items.length) box.textContent = '該当する対象はありません'
+  if (focused) nodes.find((r) => r.dataset.actor === focused)?.focus({ preventScroll: true })
+  return items
 }
 
+let allEvents = true
+for (const id of ['all-events', 'own-events'])
+  $(id).onclick = () => {
+    allEvents = id === 'all-events'
+    schedule()
+  }
 function events() {
-  const key = history.events.map((v) => v.frame.ms + v.text).join()
+  $('all-events').setAttribute('aria-pressed', String(allEvents))
+  $('own-events').setAttribute('aria-pressed', String(!allEvents))
+  const entries = roster.events(allEvents)
+  const key = JSON.stringify([
+    history.focus?.ms,
+    entries.map((e) => [e.row.key, e.row.name, e.frame.ms, e.text]),
+  ])
   if (key === currentEvents) return
   currentEvents = key
-  $('events').replaceChildren(
-    ...history.events.map((e) => {
+  const box = $('events')
+  box.replaceChildren(
+    ...entries.map((e) => {
       const btn = document.createElement('button')
       const time = document.createElement('time')
+      const name = document.createElement('span')
+      const text = document.createElement('span')
       time.textContent = stamp(e.frame.ms)
-      btn.append(time, document.createTextNode(e.text))
+      name.textContent = e.row.name || 'PID ' + e.row.pid
+      text.textContent = e.text
+      btn.append(time, name, text)
+      btn.setAttribute('aria-pressed', String(e.frame === history.focus))
       btn.onclick = () => {
-        history.seek(history.frames.indexOf(e.frame))
-        schedule()
+        if (roster.revisit(e)) {
+          onlyAttention = false
+          radar.selected = null
+          refresh()
+          buttons.get(e.row.key)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+        }
       }
       return btn
     }),
   )
+  if (!entries.length) box.textContent = '記録された変化はありません'
 }
 function render() {
   const f = history.current,
@@ -81,13 +263,16 @@ function render() {
   put('connection', state)
   $('connection').dataset.state = held ? 'past' : online ? 'live' : 'lost'
   const graphics = s?.graphics
-  put('render', renderLabel(graphics))
+  put('render', displayMode(graphics, history.drawRates()))
   $('drawing').hidden = !graphics?.draw
   if (graphics?.draw) {
     const rates = history.drawRates()
     const backend = graphics.draw.backend === 'warp' ? 'WARP' : 'GPU'
     put('draw-title', '描画の統計　' + backend + (rates ? '' : '　計測中'))
-    put('visible', graphics.hiddenByPlugin ? 'プラグインで非表示' : '通常')
+    put(
+      'visible',
+      graphics.windowless ? 'ゲームウィンドウなし' : graphics.hiddenByPlugin ? 'プラグインで非表示' : '通常',
+    )
     for (const id of ['presents', 'forwardedDraws', 'skippedDraws', 'skippedDispatches', 'skippedClears'])
       put(id, rates ? rateNumber.format(rates[id]) + ' 回/秒' : '—')
   }
@@ -104,15 +289,14 @@ function render() {
       : '—',
   )
   put('job', player ? player.job + '　Lv. ' + player.level : 'プレイヤー')
-  const states = {
-    NormalConditions: '通常',
-    Mounted: '騎乗中',
-    InCombat: '戦闘中',
-    Flying: '飛行中',
-    Swimming: '遊泳中',
-    Diving: '潜水中',
-  }
-  put('condition', s?.conditions.map((c) => states[c] || c).join(' · ') || '—')
+  put('identity', active?.name || (active ? 'PID ' + active.pid : ''))
+  put('condition', s?.conditions.map(conditionLabel).join(' · ') || '—')
+  put(
+    'span',
+    history.frames.length
+      ? '直近 ' + Math.round((history.frames.at(-1).ms - history.frames[0].ms) / 1000) + ' 秒'
+      : '',
+  )
   for (const id of ['hp', 'mp']) {
     const max = player?.[id === 'hp' ? 'maxHp' : 'maxMp'] || 1
     $(id).max = max
@@ -154,7 +338,7 @@ function render() {
   put('degraded', s?.missing.length ? '取得できません　' + s.missing.join(' / ') : '')
   put('timing', s ? '取得 ' + s.sampleMicroseconds + ' µs　#' + s.frame : '—')
   put('pid', s ? 'PID ' + s.pid : '—')
-  put('dialog', s?.dialogs.map((d) => [d.addon, ...d.text].join('\n')).join('\n') || '')
+  put('dialog', s?.dialogs.map((d) => [dialogLabel(d.addon), ...d.text].join('\n')).join('\n') || '')
   $('dialog').hidden = !s?.dialogs.length
   $('empty').hidden = !!player
   put('empty', s ? '現在地のデータがありません' : 'ゲームからのデータを待っています')
@@ -165,13 +349,10 @@ function render() {
   $('history').value = Math.max(0, history.index)
   $('history').disabled = history.frames.length < 2
   put('elapsed', held ? '−' + pos((history.frames.at(-1).ms - f.ms) / 1000) + 's' : '現在')
-  const query = $('filter').value.trim().toLowerCase()
-  const items = s?.nearby.filter((a) => (a.name + ' ' + a.kind).toLowerCase().includes(query)) || []
-  put('count', String(items.length))
-  list(items)
+  const items = list(s)
   events()
-  radar.load(s?.mapKey)
-  radar.render(s, history.trail(), items)
+  radar.load(s?.mapKey, active?.key)
+  radar.render(s, history.trail(), items, active?.panel !== 'enemy' && !active?.kind && !active?.filter)
 }
 
 for (const id of ['plan', 'tilt']) {
@@ -183,7 +364,7 @@ for (const id of ['plan', 'tilt']) {
 }
 $('minus').onclick = () => radar.zoom(1.28)
 $('plus').onclick = () => radar.zoom(1 / 1.28)
-$('filter').oninput = schedule
+
 $('hold').onclick = () => {
   history.focus = history.focus ? null : history.current
   schedule()
@@ -196,25 +377,92 @@ $('live').onclick = () => {
   history.focus = null
   schedule()
 }
-const feed = new EventSource('/api/live')
+let onlyAttention = false
+$('attention').onclick = () => {
+  onlyAttention = !onlyAttention
+  drawRoster()
+}
+const buttons = new Map()
+function drawRoster() {
+  put('total', String(roster.sessions.size))
+  let notices = 0
+  $('attention').setAttribute('aria-pressed', String(onlyAttention))
+  $('waiting').hidden = !!roster.active
+  put(
+    'waiting',
+    roster.sessions.size ? '表示するキャラクターを選択してください' : 'ゲームの起動を待っています',
+  )
+  for (const [key, button] of buttons) {
+    if (!roster.sessions.has(key)) {
+      button.remove()
+      buttons.delete(key)
+    }
+  }
+  for (const row of roster.sessions.values()) {
+    let button = buttons.get(row.key)
+    if (!button) {
+      button = document.createElement('button')
+      button.type = 'button'
+      for (const tag of ['b', 'span', 'small', 'em']) button.append(document.createElement(tag))
+      button.onclick = () => {
+        roster.selected = row.key
+        refresh()
+      }
+      buttons.set(row.key, button)
+      $('sessions').append(button)
+    }
+    const s = row.online ? row.timeline.frames.at(-1)?.s : null
+    const p = s?.player
+    const hp = p ? Math.ceil((100 * p.hp) / Math.max(1, p.maxHp)) : null
+    const warning = attention(s)
+    if (warning) notices++
+    button.hidden = onlyAttention && !warning
+    button.title = 'PID ' + row.pid
+    const detail = warning || (s?.conditions?.includes('InCombat') ? '戦闘中' : '')
+    const lines = [
+      row.name || 'PID ' + row.pid,
+      s ? phaseLabel(s) : '未接続',
+      p ? p.job + '  Lv.' + p.level + '　HP ' + hp + '%' : s ? '接続中' : '応答待ち',
+      detail,
+    ]
+    lines.forEach((text, i) => {
+      if (button.children[i].textContent !== text) button.children[i].textContent = text
+    })
+    button.dataset.status = !s ? 'offline' : warning ? 'notice' : 'live'
+    button.setAttribute('aria-pressed', String(row === roster.active))
+  }
+  put('attention-count', String(notices))
+  if (onlyAttention) {
+    $('waiting').hidden = notices > 0
+    if (!notices) put('waiting', '要確認のキャラはいません')
+  }
+}
+function refresh() {
+  if (active !== roster.active) {
+    active = roster.active
+    history = active?.timeline ?? emptyHistory
+    $('filter').value = active ? active[queryField[active.panel]] : ''
+    radar.selected = null
+    currentList = currentEvents = null
+  }
+  online = !!active?.online
+  drawRoster()
+  schedule()
+}
+const feed = new EventSource('/api/sessions')
 feed.onmessage = (event) => {
-  const s = JSON.parse(event.data)
-  online = !!s
+  const last = history.frames.at(-1)?.s.territoryId
+  roster.update(JSON.parse(event.data))
+  if (history.frames.at(-1)?.s.territoryId !== last) radar.selected = null
   lastSeen = Date.now()
-  if (s) {
-    if (s.territoryId !== history.frames.at(-1)?.s.territoryId) radar.selected = null
-    history.push(s)
-  }
-  schedule()
+  refresh()
 }
-feed.onerror = () => {
-  online = false
-  schedule()
+function disconnect() {
+  for (const row of roster.sessions.values()) row.online = false
+  refresh()
 }
+feed.onerror = disconnect
 setInterval(() => {
-  if (online && Date.now() - lastSeen > 3500) {
-    online = false
-    schedule()
-  }
+  if (Date.now() - lastSeen > 3500 && [...roster.sessions.values()].some((row) => row.online)) disconnect()
 }, 1000)
-schedule()
+refresh()
