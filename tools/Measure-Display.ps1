@@ -12,7 +12,7 @@ $first=$null
 function Read-IdleScene {
     $s=Invoke-RestMethod "http://127.0.0.1:$Port/api/world" -NoProxy -TimeoutSec 2
     if ($game.HasExited -or $s.pid -ne $game.Id -or $s.phase -ne 'world' -or !$s.player -or
-        !$s.graphics.windowless -or $s.graphics.draw.active -or $s.graphics.disabled3D -or
+        !$s.graphics.windowless -or $s.graphics.draw.active -or ($s.graphics.disabled3D -and $s.graphics.state -ne 'idle3d') -or
         $s.conditions.Count -ne 1 -or $s.conditions[0] -ne 'NormalConditions' -or $s.dialogs.Count -or
         $s.missing.Count -or ([DateTimeOffset]::UtcNow-[DateTimeOffset]$s.time).TotalSeconds -gt 2) {
         throw 'Expected an idle, live windowless game'
@@ -54,6 +54,9 @@ function Measure-Scene([bool]$show) {
                 $watch=[Diagnostics.Stopwatch]::StartNew()
             }
             if ($a) {
+                if ($b.graphics.disabled3D -ne $a.graphics.disabled3D -or ($show -and $b.graphics.disabled3D)) {
+                    throw '3D state changed within a measurement'
+                }
                 $game.Refresh()
                 $ws+=$game.WorkingSet64
                 $private+=$game.PrivateMemorySize64
@@ -76,6 +79,7 @@ function Measure-Scene([bool]$show) {
         if ($values.Count -ne ($Seconds-2)) {throw 'Incomplete GPU sample'}
         [pscustomobject]@{
             mode=if($show){'preview'}else{'headless'}
+            idle3D=$a.graphics.state -eq 'idle3d'
             territory=$a.territoryId
             resolution="$($a.graphics.surface.width)x$($a.graphics.surface.height)"
             seconds=[Math]::Round($elapsed,3)

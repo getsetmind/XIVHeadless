@@ -26,10 +26,21 @@ internal static class Program
             var last = view.ReadInt32(8);
             byte[] buffer = [];
             long renewed = 0, received = Environment.TickCount64;
+            // A minimized viewer must not keep the software renderer busy.
+            form.Resize += (_, _) =>
+            {
+                if (form.WindowState != FormWindowState.Minimized) return;
+                view.Write(0, 0L);
+                renewed = 0;
+                picture.Image?.Dispose();
+                picture.Image = null;
+                buffer = [];
+            };
             timer.Tick += (_, _) =>
             {
                 long now = Environment.TickCount64;
                 if (game.HasExited) { form.Close(); return; }
+                if (form.WindowState == FormWindowState.Minimized) return;
                 if (now - renewed >= 300 || renewed == 0)
                 {
                     view.Write(0, now + 2000);

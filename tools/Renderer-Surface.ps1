@@ -39,7 +39,7 @@ function Add-SurfaceChanges([string]$File, [hashtable]$Changes) {
         }
         'dxgi_swapchain.hpp' {
             $key = 'bool _is_initialized = false;'
-            $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_next_frame = 0;'
+            $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_next_frame = 0;' + $indent + 'struct ID3D11Texture2D *_xiv_readback = nullptr;'
         }
         'dxgi_swapchain.cpp' {
             $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"' + $newline + '#include "d3d11/preview.hpp"'
@@ -53,7 +53,7 @@ if (!resize && xiv::surface::enabled()) {
     }
     if (_xiv_composition) { _is_initialized = true; return; }
 '@
-                'void DXGISwapChain::on_reset(bool resize)' = 'if (_xiv_composition) { _is_initialized = false; return; }'
+                'void DXGISwapChain::on_reset(bool resize)' = 'if (_xiv_composition) { xiv::preview::release(_xiv_readback); _is_initialized = false; return; }'
                 'void DXGISwapChain::on_finish_present(HRESULT hr, UINT flags)' = 'if (_xiv_composition) return;'
                 'HRESULT STDMETHODCALLTYPE DXGISwapChain::ResizeBuffers(UINT BufferCount, UINT Width, UINT Height, DXGI_FORMAT NewFormat, UINT SwapChainFlags)' = '#include "d3d11/surface-resize.inl"'
                 'HRESULT STDMETHODCALLTYPE DXGISwapChain::SetFullscreenState(BOOL Fullscreen, IDXGIOutput *pTarget)' = 'if (_xiv_composition) return Fullscreen ? DXGI_ERROR_NOT_CURRENTLY_AVAILABLE : S_OK;'

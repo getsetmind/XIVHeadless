@@ -1,4 +1,5 @@
 if (_xiv_composition) {
+    xiv::preview::release(_xiv_readback);
     const UINT w = Width ? Width : xiv::surface::width.load();
     const UINT h = Height ? Height : xiv::surface::height.load();
     const UINT buffers = BufferCount == 1 ? 2 : BufferCount;

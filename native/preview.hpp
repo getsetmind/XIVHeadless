@@ -18,8 +18,17 @@ struct preview {
     }
     ~preview() { if (data) UnmapViewOfFile(data); if (file) CloseHandle(file); }
 
-    void publish(IDXGISwapChain *chain) {
-        com_ptr<ID3D11Texture2D> target, copy;
+    // The swap chain owns one staging texture. Never retain a back buffer or device
+    // in the process-wide mapping, even if the game exits with the viewer open.
+    static void release(ID3D11Texture2D *&copy) noexcept {
+        if (copy) {
+            copy->Release();
+            copy = nullptr;
+        }
+    }
+
+    void publish(IDXGISwapChain *chain, ID3D11Texture2D *&copy) {
+        com_ptr<ID3D11Texture2D> target;
         if (FAILED(chain->GetBuffer(0,IID_PPV_ARGS(&target)))) return;
         D3D11_TEXTURE2D_DESC desc{};
         target->GetDesc(&desc);
@@ -31,12 +40,21 @@ struct preview {
         desc.Usage = D3D11_USAGE_STAGING;
         desc.BindFlags = desc.MiscFlags = 0;
         desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        if (FAILED(dev->CreateTexture2D(&desc,nullptr,&copy))) return;
+        if (copy) {
+            D3D11_TEXTURE2D_DESC cached{};
+            copy->GetDesc(&cached);
+            if (cached.Width != desc.Width || cached.Height != desc.Height || cached.Format != desc.Format)
+                release(copy);
+        }
+        if (!copy) {
+            if (FAILED(dev->CreateTexture2D(&desc,nullptr,&copy))) return;
+            InterlockedIncrement(reinterpret_cast<LONG *>(data)+5);
+        }
         com_ptr<ID3D11DeviceContext> ctx;
         dev->GetImmediateContext(&ctx);
-        ctx->CopyResource(copy.get(),target.get());
+        ctx->CopyResource(copy,target.get());
         D3D11_MAPPED_SUBRESOURCE pixels{};
-        if (FAILED(ctx->Map(copy.get(),0,D3D11_MAP_READ,0,&pixels))) return;
+        if (FAILED(ctx->Map(copy,0,D3D11_MAP_READ,0,&pixels))) return;
         auto header = reinterpret_cast<LONG *>(data);
         InterlockedIncrement(header+2);
         header[3] = desc.Width;
@@ -51,17 +69,18 @@ struct preview {
             }
         }
         InterlockedIncrement(header+2);
-        ctx->Unmap(copy.get(),0);
+        ctx->Unmap(copy,0);
     }
-    void advance(IDXGISwapChain *chain, frame_gate &gate, bool held) {
+    void advance(IDXGISwapChain *chain, frame_gate &gate, bool held, ID3D11Texture2D *&copy) {
         const auto now = GetTickCount64();
         const auto until = data ? static_cast<UINT64>(InterlockedCompareExchange64(reinterpret_cast<LONG64 *>(data),0,0)) : 0;
         if (held || until <= now || until-now > 2500) {
+            release(copy);
             phase = 0;
             gate.suppress = true;
             return;
         }
-        if (!gate.suppress) publish(chain);
+        if (!gate.suppress) publish(chain, copy);
         gate.suppress = phase != 0;
         phase = (phase+1)%5;
     }

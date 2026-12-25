@@ -71,6 +71,48 @@ Check(Pause(30200) == null, "pause before dispose");
 lease.Release(1, value, Write);
 Check(!value && !lease.Owns, "unload restores");
 
+var idle = new RenderLease();
+void IdleTick(long now, bool requested = true, bool safe = true)
+{
+    idle.Observe(now, safe, 1, value, Write);
+    idle.UpdateIdle(now, requested, 1, value, Write);
+}
+IdleTick(0);
+IdleTick(2999);
+Check(!value, "idle grace period");
+IdleTick(3000);
+Check(value && idle.Owns && idle.State == "idle3d", "verified idle windowless pause");
+IdleTick(5100);
+Check(value && idle.Remaining(5100) == 4000, "idle renewal");
+IdleTick(5200, false);
+Check(!value && !idle.Owns, "preview wakes rendering immediately");
+IdleTick(5300);
+IdleTick(8200);
+Check(!value, "preview close grace period");
+IdleTick(8300);
+Check(value, "pause after viewer closes");
+IdleTick(8400, safe: false);
+Check(!value && !idle.Owns, "unsafe state clears idle pause");
+IdleTick(9000);
+IdleTick(12000);
+idle.OverrideIdle();
+IdleTick(12001);
+IdleTick(19000);
+Check(!value && !idle.Owns, "manual override stays in effect");
+idle = new RenderLease();
+value = true;
+IdleTick(0);
+IdleTick(3000);
+IdleTick(3200, false);
+Check(value && !idle.Owns, "preview leaves external 3D flag alone");
+value = false;
+IdleTick(4000);
+IdleTick(7100);
+value = false;
+IdleTick(7200);
+IdleTick(11000);
+Check(!value && !idle.Owns, "do not fight an external release");
+
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 int seen = 0;
 var serve = Wire.Listen(Environment.ProcessId, (cmd, token) =>

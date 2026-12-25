@@ -23,6 +23,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ICallGateProvider<object> provider;
     private readonly Sampler sampler;
     private readonly TrialDisplay trial;
+    private readonly PreviewDemand preview = new();
     private readonly RenderLease lease = new();
     private readonly CancellationTokenSource stop = new();
     private readonly Task listener;
@@ -93,6 +94,9 @@ public sealed class Plugin : IDalamudPlugin
             Manager* r = KnownLayout ? Manager.Instance() : null;
             lease.Observe(now, same && CanPause(), (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
             if (trial.Enabled && !trial.Observe(now, client.IsLoggedIn, lease.Remaining(now))) Restore();
+            if (r != null && trial.Enabled)
+                lease.UpdateIdle(now, same && !trial.Blanking && trial.Windowless && preview.CanSleep(now),
+                    (nint)r, r->Is3DRenderingDisabled, WriteFlag);
         }
         catch (Exception ex)
         {
@@ -130,11 +134,13 @@ public sealed class Plugin : IDalamudPlugin
 
     private unsafe string? SetMode(int command)
     {
-        if (command == Wire.Restore) { Restore(); trial.CancelHide(); return null; }
+        if (command == Wire.Restore) { lease.OverrideIdle(); Restore(); trial.CancelHide(); return null; }
         if (command == Wire.Snapshot) return null;
         if (Wire.HoldOperation(command) != Wire.HoldEnd && !CanPause()) return "3D pause requires idle gameplay";
         Manager* r = KnownLayout ? Manager.Instance() : null;
-        return trial.Pause(command, lease, Environment.TickCount64, (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
+        var error = trial.Pause(command, lease, Environment.TickCount64, (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
+        if (error == null) lease.OverrideIdle();
+        return error;
     }
 
     private void Handle(string _, string arguments)
@@ -186,6 +192,7 @@ public sealed class Plugin : IDalamudPlugin
         disposed = true;
         framework.Update -= Update;
         stop.Cancel();
+        preview.Dispose();
         trial.Show();
         if (framework.IsInFrameworkUpdateThread || framework.IsFrameworkUnloading) Restore();
         else if (lease.Owns) _ = framework.RunOnFrameworkThread(Restore);

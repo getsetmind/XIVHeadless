@@ -215,3 +215,9 @@ test('distinguishes a confirmed 90002 from other lobby dialogs and a lost observ
   assert.deepEqual(diff(lost, lost), [])
   assert.equal(attention({ ...lost, phase: 'world' }), '')
 })
+test('reports automatic 3D pause only while the windowless session owns the flag', () => {
+  const g = { windowless: true, disabled3D: true, ownsFlag: true, state: 'idle3d' }
+  assert.equal(displayMode(g, null), 'ヘッドレス・3D休止中')
+  assert.equal(displayMode({ ...g, ownsFlag: false }, null), 'ウィンドウなし')
+  assert.equal(displayMode({ ...g, disabled3D: false }, { forwardedDraws: 12, skippedDraws: 48 }), '間引き描画')
+})

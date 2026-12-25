@@ -315,6 +315,7 @@ export class Roster {
 
 export function displayMode(graphics, rates) {
   if (!graphics?.windowless) return renderLabel(graphics)
+  if (graphics.state === 'idle3d' && graphics.disabled3D && graphics.ownsFlag) return 'ヘッドレス・3D休止中'
   if (!rates) return 'ウィンドウなし'
   if (rates.forwardedDraws === 0 && rates.skippedDraws > 0) return 'ヘッドレス'
   if (rates.forwardedDraws > 0 && rates.skippedDraws > 0) return '間引き描画'

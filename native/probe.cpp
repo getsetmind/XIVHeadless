@@ -217,6 +217,7 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
                 if (i%5==0) expected++;
                 if (tick().forwarded_draws!=expected) throw std::runtime_error("wrong cadence");
             }
+            if (data[5]!=round+1) throw std::runtime_error("expected one staging allocation per preview");
             if (data[2]!=8*(round+1) || UINT(data[3])!=desc.Width || UINT(data[4])!=desc.Height ||
                 (data[16+8*desc.Width+8]&0xffffff)!=255)
                 throw std::runtime_error("preview pixel or sequence");
@@ -226,7 +227,7 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         }
         UnmapViewOfFile(data);
         CloseHandle(map);
-        std::puts("Switchable: 4/20 draws twice, blue pixel, close + expiration passed");
+        std::puts("Switchable: 4/20 draws twice, blue pixel, staging reuse, close + expiration passed");
         return 0;
     }
     std::array<UINT32,3> samples{};

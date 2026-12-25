@@ -25,6 +25,9 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
     internal bool Requested => mode == Backend.Null;
     internal bool Enabled => mode != Backend.Default;
     internal bool Verified => Requested && device.Verified;
+    internal bool Windowless => mode == Backend.Warp && device.Mode == mode &&
+        device.Adapter == "1414:008C" && device.Surface is { Valid: true } surface &&
+        device.Report is { } report && report.Frame >= surface.Frame && report.Frame - surface.Frame < 15;
     internal bool CanBlank => mode == device.Mode && device.Switchable;
     internal unsafe bool Hidden
     {

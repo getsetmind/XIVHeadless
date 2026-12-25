@@ -11,6 +11,27 @@ internal sealed class RenderLease
     private long expiry;
     private long? stableSince;
     private nint owner;
+    private long? idleSince;
+    private bool manualOverride;
+
+    // Only manage a pause that this policy acquired. Explicit controls win
+    // until the plugin is reloaded, including an explicit request to resume.
+    public void OverrideIdle() => manualOverride = true;
+
+    public void UpdateIdle(long now, bool requested, nint identity, bool disabled, Action<bool> write)
+    {
+        if (State == "released") manualOverride = true;
+        if (manualOverride || !requested || stableSince == null || identity == 0)
+        {
+            idleSince = null;
+            if (Owns && State == "idle3d") Release(identity, disabled, write);
+            return;
+        }
+        if (Owns && State != "idle3d") return;
+        idleSince ??= now;
+        if (now - idleSince.Value < GraceMs || Remaining(now) > 2000) return;
+        if (Pause(now, 4, identity, disabled, write) == null) State = "idle3d";
+    }
     public long Remaining(long now) => Owns ? Math.Max(0, expiry - now) : 0;
 
     public void Observe(long now, bool safe, nint identity, bool disabled, Action<bool> write)
