@@ -40,12 +40,13 @@ $moved = $false
 try {
     [IO.Directory]::Move("$PSScriptRoot\App",$app)
     $moved = $true
+    @{Trial=$trial} | ConvertTo-Json | Set-Content -LiteralPath "$app\installation.json" -Encoding utf8NoBOM
     if ($fresh) {
         & "$app\tools\New-Trial.ps1" -Windowless -GameRoot $game -Trial $trial -McpDll ''
     } else {
         & "$app\tools\Update-TrialRenderer.ps1" -Trial $trial
     }
-    & "$app\tools\Display.ps1" -Trial $trial -ValidateOnly
+    & "$app\tools\Display.ps1" -ValidateOnly
 } catch {
     if ($fresh -and (Test-Path -LiteralPath $trial)) {
         [IO.Directory]::Move($trial,"$root\Incomplete-$([guid]::NewGuid())")

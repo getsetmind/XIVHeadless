@@ -34,7 +34,7 @@ $baseline=Read-Usage 0 start
 $baseline
 foreach ($i in 1..$Cycles) {
     if ($IdleOnly) {Start-Sleep -Seconds 10}
-    else {& "$PSScriptRoot/Test-LiveDisplay.ps1" -Trial $Trial}
+    else {& "$PSScriptRoot/../tools/Test-LiveDisplay.ps1" -Trial $Trial}
     $closed=Read-Usage $i $(if($IdleOnly){'control'}else{'closed'})
     $closed
     Start-Sleep -Seconds 4

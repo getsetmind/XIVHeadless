@@ -2,15 +2,21 @@
 [CmdletBinding()]
 param(
     [ValidateSet('launcher','preview')][string]$Mode = 'launcher',
-    [string]$Trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless",
+    [string]$Trial,
     [switch]$ValidateOnly
 )
 $ErrorActionPreference = 'Stop'
+if (!$Trial) {
+    $config = Join-Path (Split-Path $PSScriptRoot) installation.json
+    $Trial = if (Test-Path -LiteralPath $config) {
+        (Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).Trial
+    } else { "$env:LOCALAPPDATA\XIVHeadless\Windowless" }
+}
 $Trial = (Resolve-Path -LiteralPath $Trial).Path
 $meta = Get-Content -LiteralPath "$Trial/trial.json" -Raw | ConvertFrom-Json
 if (!$meta.Windowless) { throw 'Windowless profile required.' }
 $viewer = "$PSScriptRoot/../artifacts/SurfaceTrial/Preview/XIVHeadless.Preview.exe"
-if (!(Test-Path -LiteralPath $viewer)) {throw 'Build the preview with tools/Build-Windowless.ps1 first.'}
+if (!(Test-Path -LiteralPath $viewer)) {throw 'Build the preview with build/Build-Windowless.ps1 first.'}
 if ($Mode -eq 'preview') {
     if ($ValidateOnly) {return}
     $game = @(Get-Process -Name ffxiv_dx11 -ErrorAction SilentlyContinue | Where-Object Path -eq "$Trial\Client\game\ffxiv_dx11.exe")

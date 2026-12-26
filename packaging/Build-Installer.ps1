@@ -9,14 +9,16 @@ $launcher = "$app\artifacts\DisplayLauncher"
 $null = New-Item -ItemType Directory -Path "$app\tools","$surface\Plugin","$surface\Renderer",$launcher
 Copy-Item -LiteralPath "$PSScriptRoot\Install.ps1" -Destination $stage
 foreach ($script in 'New-Trial','Trial-PluginConfig','Display','Start-Trial','Update-TrialRenderer') {
-    Copy-Item -LiteralPath "$PSScriptRoot\$script.ps1" -Destination "$app\tools"
+    Copy-Item -LiteralPath "$repo\tools\$script.ps1" -Destination "$app\tools"
 }
-foreach ($cmd in 'XIVHeadless','Preview') {
-    $body = (Get-Content -LiteralPath "$repo\$cmd.cmd" -Raw).Replace('Display.ps1"', 'Display.ps1" -Trial "%~dp0..\Windowless"')
-    [IO.File]::WriteAllText("$app\$cmd.cmd", $body.ReplaceLineEndings("`r`n"))
+Copy-Item -LiteralPath "$repo\XIVHeadless.cmd","$repo\Preview.cmd","$repo\Observe.cmd","$repo\xh.cmd" -Destination $app
+dotnet build "$repo\src\Plugin" -c Release --artifacts-path "$build\managed" --source https://api.nuget.org/v3/index.json -v:q
+if ($LASTEXITCODE) {throw 'Plugin build failed'}
+foreach ($name in 'XIVHeadless.dll','XIVHeadless.json') {
+    Copy-Item -LiteralPath "$build\managed\bin\XIVHeadless\release\$name" -Destination "$surface\Plugin"
 }
-Copy-Item -LiteralPath "$repo\Observe.cmd","$repo\xh.cmd" -Destination $app
-foreach ($file in 'Plugin\XIVHeadless.dll','Plugin\XIVHeadless.json','Renderer\ReShade Setup.exe','Renderer\ReShade64.dll') {
+Copy-Item -LiteralPath "$repo\LICENSE","$repo\THIRD_PARTY.md" -Destination $app
+foreach ($file in 'Renderer\ReShade Setup.exe','Renderer\ReShade64.dll') {
     Copy-Item -LiteralPath "$repo\artifacts\SurfaceTrial\$file" -Destination "$surface\$file"
 }
 $src = "$repo\artifacts\DisplayLauncher"

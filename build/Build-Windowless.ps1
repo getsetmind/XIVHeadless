@@ -26,5 +26,5 @@ foreach ($component in 'Plugin','Observer','Preview') {
     dotnet build "$root/src/$component" -c Release --nologo -o "$dest/$component" @extra
     if ($LASTEXITCODE) {throw "Failed to build $component"}
 }
-if (!$ManagedOnly) { & "$PSScriptRoot/Test-Surface.ps1" -Exercise }
+if (!$ManagedOnly) { & "$root/tools/Test-Surface.ps1" -Exercise }
 Write-Host "Windowless components built in $dest. No launcher or game was started."

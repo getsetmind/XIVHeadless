@@ -39,7 +39,7 @@ try {
                 & $xh --pid $p.Id check 17353
                 if ($LASTEXITCODE) {throw 'Observer test failed'}
             }
-            $rows=@(& "$root/tools/Measure-Switch.ps1" -GamePid $p.Id -Samples 3 -KeepWindow)
+            $rows=@(& "$root/benchmarks/Measure-Switch.ps1" -GamePid $p.Id -Samples 3 -KeepWindow)
             if ($rows.Count -ne 7) {throw 'Bad section count'}
             $rows | Select-Object mode,presents,forwardedDraws,skippedDraws,skippedClears,missing | Format-Table
             $rows | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dir/$mode-fixture.json"

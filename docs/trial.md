@@ -1,5 +1,7 @@
 # テスト起動と復旧の手順
 
+> 旧方式の検証用です。初めて使う場合は [README](../README.md) を参照してください。旧式の入場・終了操作は現在の DalamudMCP では使えません。
+
 **先に通常の環境でゲームが動くことを確認してください。**
 最初に試すモードはSwitchです。
 ログイン時とキャラクター選択時は通常どおり映像を表示し、ワールドに入った後で描画を切り替えられます。
@@ -21,7 +23,7 @@ NULLモードは起動時の初期化でエラーが起きています。
 
 ## 既に作成済みの環境で試す
 
-通常のFF14とランチャーを閉じてから、ルートの `Switch.cmd` を実行します。
+通常のFF14とランチャーを閉じてから、ルートの `legacy/Switch.cmd` を実行します。
 テスト用ライブラリの更新が必要なら、前回の記録と照合してからテスト環境に適用します。
 同じアカウントの二重ログインを避けてください。
 
@@ -34,7 +36,7 @@ PowerShell 7で実行する場合は次のコマンドを使います。
 ### ログイン
 
 テスト用XIVLauncherの自動ログイン設定に従います。
-設定画面を開くときは、普段用のゲームとランチャーを終了してから `TrialSettings.cmd` を実行します。
+設定画面を開くときは、普段用のゲームとランチャーを終了してから `legacy/TrialSettings.cmd` を実行します。
 これは `.\tools\Start-Switch.ps1 -ManualLogin` と同じ動作です。
 [XIVLauncher 7.0.20](https://github.com/goatcorp/FFXIVQuickLauncher/blob/11dcdceaf9d119eb6a3f7aea0c3669f35fa48f97/src/XIVLauncher/Windows/MainWindow.xaml.cs) の手動起動は自動ログインを設定上もオフにします。
 元に戻すには、次回ログインするときに「自動的にログイン」を選びます。
@@ -54,21 +56,21 @@ iPhoneの共有手順はスクウェア・エニックスのソフトウェア�
 
 ### 認証後のキャラクター選択
 
-`Play.cmd` はテスト用ゲームが起動中ならそのプロセスを使います。
+`legacy/Play.cmd` はテスト用ゲームが起動中ならそのプロセスを使います。
 未起動ならSwitch用のライブラリを確認し、テスト用のXIVLauncherを起動します。
 通常版が起動中の場合、またはゲームが複数ある場合は操作せずに止まります。
 `-KeepWindow` と `-ManualLogin` は新規起動時にだけ適用されます。
 
 ```powershell
-.\Play.cmd -Character "First Last"
-.\Play.cmd -Character "First Last" -Hold
+./legacy/Play.cmd -Character "First Last"
+./legacy/Play.cmd -Character "First Last" -Hold
 ```
 
 どちらか一方を実行します。`-Hold` はワールドに入った後、通常状態を確認してから描画を止めます。
 `Character.user` にキャラクター名を1行で保存しておくと `-Character` を省略できます。
 このファイルはGitの追跡対象外です。アカウント名や認証情報は記入しないでください。
 
-キャラクター選択には `session.enter` に対応したDalamudMCPと、同じパッケージの `server/DalamudMCP.Cli.exe` が必要です。[接続設定](windowless.md#dalamudmcpに接続する)を参照してください。手動で選択する場合は `Switch.cmd` でゲーム画面を表示します。
+キャラクター選択には `session.enter` に対応したDalamudMCPと、同じパッケージの `server/DalamudMCP.Cli.exe` が必要です。[接続設定](windowless.md#dalamudmcpに接続する)を参照してください。手動で選択する場合は `legacy/Switch.cmd` でゲーム画面を表示します。
 
 `Play.ps1` は起動したゲームのPIDと専用プロファイルの登録情報を照合し、そのゲームのDalamudMCPに入場を依頼します。MCPがキャラクターの重複や想定外の確認を検出した場合は止まります。データセンターの切り替えやエラー後の自動再ログインは行いません。Ctrl+Cで待機を中止してもゲームは終了しません。
 
@@ -101,7 +103,7 @@ iPhoneの共有手順はスクウェア・エニックスのソフトウェア�
 ワールドに入った後、画面のフォーカスとキャラクターの位置を固定して計測します。`-KeepWindow` を付けると、起動時の設定にかかわらず、描画停止中もウィンドウを残します。
 
 ```powershell
-.\tools\Measure-Switch.ps1 -KeepWindow | Format-Table
+.\benchmarks\Measure-Switch.ps1 -KeepWindow | Format-Table
 ```
 
 通常、3D停止、描画命令の省略、通常、描画命令の省略、3D停止、通常の順で計測します。
@@ -113,9 +115,9 @@ WARPモードで取得しないGPU使用率の欄は空にします。
 ドライバーの変更にはゲームの再起動が必要です。
 WARPはソフトウェア描画のため、起動やキャラクター選択時のCPU負荷が大きくなる場合があります。
 実ゲームで起動とワールド到達を確認しました。既にログインしているゲームの描画方式は変更できません。
-テスト用ゲームとランチャーを閉じた状態で `.\Play.cmd -Mode Warp -Character "First Last"` を実行すると、WARPを指定して起動します。
+テスト用ゲームとランチャーを閉じた状態で `./legacy/Play.cmd -Mode Warp -Character "First Last"` を実行すると、WARPを指定して起動します。
 ゲームに入ったら `.\xh.cmd status` の `graphics.draw.backend` が `warp`、`graphics.activeAdapter` が `1414:008C` であることを確認し、Switchと同じ手順で `check-blank` を使えます。
-`Warp.cmd` は `.\tools\Play.ps1 -Mode Warp -Hold` を起動します。描画停止中にテストをやり直す場合は、先にCtrl+Cで復帰します。
+`legacy/Warp.cmd` は `.\tools\Play.ps1 -Mode Warp -Hold` を起動します。描画停止中にテストをやり直す場合は、先にCtrl+Cで復帰します。
 WARPでは3D停止後にPresentが3回進むまで待ち、描画命令の省略を開始します。6秒以内に進まない場合は停止を取り消します。
 
 手動でキャラクターを選ぶ場合は、次のコマンドを使います。
@@ -125,7 +127,7 @@ WARPでは3D停止後にPresentが3回進むまで待ち、描画命令の省略
 ```
 
 NULLは起動時から映像が出ず、初期化の途中で停止する場合があります。
-このPCでは2回ともタイトル画面より前で停止しました。`Play.cmd` からはNULLを選択できません。
+このPCでは2回ともタイトル画面より前で停止しました。`legacy/Play.cmd` からはNULLを選択できません。
 
 ```powershell
 .\tools\Start-Trial.ps1 -Mode Null -KeepWindow
@@ -172,9 +174,9 @@ ReShade Setupは両アーキテクチャのライブラリが必要です。
 ```powershell
 dotnet build XIVHeadless.slnx -c Release
 .\native\build.cmd
-.\tools\Build-Renderer.ps1 -Platform x64
-.\tools\Build-Renderer.ps1 -Platform Win32
-.\tools\Build-Setup.ps1
+.\build\Build-Renderer.ps1 -Platform x64
+.\build\Build-Renderer.ps1 -Platform Win32
+.\build\Build-Setup.ps1
 .\tools\Test-Renderer.ps1
 .\tools\New-Trial.ps1
 ```
@@ -183,7 +185,7 @@ dotnet build XIVHeadless.slnx -c Release
 ゲームを別の場所にインストールしている場合は、`boot` と `game` の親ディレクトリを `-GameRoot` で指定します。
 `-Trial` を使う場合は各スクリプトに同じ場所を指定してください。
 隣のDalamudMCPのビルドがある場合は、テスト用にその開発版を登録します。
-描画と観測だけを試す場合は `-McpDll ''` を指定できます。`Play.cmd`、`Warp.cmd`、`Windowless.cmd` と `ExitWindowless.cmd` はDalamudMCPの操作を利用します。
+描画と観測だけを試す場合は `-McpDll ''` を指定できます。`legacy/Play.cmd`、`legacy/Warp.cmd`、`legacy/Windowless.cmd` と `legacy/ExitWindowless.cmd` はDalamudMCPの操作を利用します。
 
 描画処理を更新するときは再ビルドとテスト後に、試験用のゲームを閉じて `.\tools\Update-TrialRenderer.ps1` を実行します。
 このスクリプトは既存のテスト用ライブラリのハッシュが前回の記録と一致するときだけ、ReShadeのセットアップを実行します。

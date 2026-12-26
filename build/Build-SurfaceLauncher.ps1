@@ -18,7 +18,7 @@ if ((git -C $source rev-parse HEAD) -ne $pin -or (git -C $source status --porcel
 if ($WithDisplay) {
     $dest = Join-Path $root 'artifacts/DisplayLauncher'
     $copy = Join-Path $root 'artifacts/DisplayLauncherSource'
-    $patch = Join-Path $PSScriptRoot 'LauncherDisplay.patch'
+    $patch = Join-Path $root 'launcher/LauncherDisplay.patch'
     if (!(Test-Path $copy)) {
         git clone -q --no-local $source $copy
         if ($LASTEXITCODE) {throw 'Launcher copy failed'}
@@ -39,7 +39,7 @@ if ($WithDisplay) {
 $settings = "$source/src/XIVLauncher/Settings/ILauncherSettingsV3.cs"
 if (!(Select-String -LiteralPath $settings -SimpleMatch 'AdditionalInjectorArgs' -Quiet)) {throw 'Window wait option missing'}
 $common = @('-c','Release','--source','https://api.nuget.org/v3/index.json','--nologo','-v:q',
-    "-p:CustomAfterMicrosoftCommonTargets=$PSScriptRoot/SurfacePackages.targets",'-p:WarningsAsErrors=NU1903%3BNU1904')
+    "-p:CustomAfterMicrosoftCommonTargets=$root/launcher/SurfacePackages.targets",'-p:WarningsAsErrors=NU1903%3BNU1904')
 Push-Location "$source/src"
 try {
     dotnet build 'XIVLauncher.PatchInstaller/XIVLauncher.PatchInstaller.csproj' @common
