@@ -17,6 +17,6 @@ native libraries and the optional aria2 executable are excluded.
 
 In the XIVHeadless checkout, run `./build/Build-SurfaceLauncher.ps1 -Distribution` from the repository root.
 The script checks the source revision and compares the applied changes against
-the patch. The working tree is under `artifacts/DisplayLauncherSource-v2`.
+the patch. The working tree is under `artifacts/DisplayLauncherSource-<patch hash>`.
 Keep the corresponding source, build scripts and license notices with each
 binary release. The patch alone is not a complete source archive.

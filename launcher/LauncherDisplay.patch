@@ -80,7 +80,7 @@ index acde419..15f723d 100644
          Title="{Binding ProfilePictureInputTitleLoc}" Height="268.361" Width="535.302" WindowStartupLocation="CenterScreen"
          Icon="pack://application:,,,/Resources/dalamud_icon.ico" ResizeMode="NoResize"
 diff --git a/src/XIVLauncher/Windows/SettingsControl.xaml b/src/XIVLauncher/Windows/SettingsControl.xaml
-index 0bb18bc..8c79646 100644
+index 0bb18bc..88875fe 100644
 --- a/src/XIVLauncher/Windows/SettingsControl.xaml
 +++ b/src/XIVLauncher/Windows/SettingsControl.xaml
 @@ -8,7 +8,6 @@
@@ -99,26 +99,42 @@ index 0bb18bc..8c79646 100644
 +                        <TextBlock Text="XIVHeadless" VerticalAlignment="Center" Margin="0,0,16,0" />
 +                        <ComboBox x:Name="HeadlessMode" Width="330" SelectedIndex="0"
 +                                  Foreground="{DynamicResource MaterialDesignBody}">
-+                            <ComboBoxItem>切替モード（ヘッドレス ⇄ 5フレームに1回描画）</ComboBoxItem>
-+                            <ComboBoxItem>完全ヘッドレス（描画なし）</ComboBoxItem>
++                            <ComboBoxItem x:Name="HeadlessSwitchable" />
++                            <ComboBoxItem x:Name="HeadlessFixed" />
 +                        </ComboBox>
 +                    </StackPanel>
                      <CheckBox x:Name="IsFreeTrialCheckbox" Click="IsFreeTrialCheckbox_OnClick"
                                Content="{Binding IsFreeTrialLoc}" Foreground="{DynamicResource MaterialDesignBody}"
                                HorizontalAlignment="Left" Margin="0,0,0,15" />
 diff --git a/src/XIVLauncher/Windows/SettingsControl.xaml.cs b/src/XIVLauncher/Windows/SettingsControl.xaml.cs
-index cffcb8f..0daffd2 100644
+index cffcb8f..e9f49d6 100644
 --- a/src/XIVLauncher/Windows/SettingsControl.xaml.cs
 +++ b/src/XIVLauncher/Windows/SettingsControl.xaml.cs
-@@ -92,6 +92,7 @@ namespace XIVLauncher.Windows
+@@ -92,6 +92,23 @@ namespace XIVLauncher.Windows
              if (App.Settings.PatchPath != null)
                  ViewModel.PatchPath = App.Settings.PatchPath.FullName;
 
++            switch (App.Settings.LauncherLanguage)
++            {
++                case LauncherLanguage.Japanese:
++                    HeadlessSwitchable.Content = "切替モード（5フレームに1回プレビュー）";
++                    HeadlessFixed.Content = "完全ヘッドレス（プレビューなし）";
++                    break;
++                case LauncherLanguage.SimplifiedChinese:
++                case LauncherLanguage.TraditionalChinese:
++                    HeadlessSwitchable.Content = "可切换模式（每 5 帧更新一次预览）";
++                    HeadlessFixed.Content = "完全无窗口模式（无预览）";
++                    break;
++                default:
++                    HeadlessSwitchable.Content = "Switchable (preview every 5 frames)";
++                    HeadlessFixed.Content = "Headless only (no preview)";
++                    break;
++            }
 +            HeadlessMode.SelectedIndex = App.Settings.HeadlessFixed ? 1 : 0;
              LanguageComboBox.SelectedIndex = (int) App.Settings.Language.GetValueOrDefault(ClientLanguage.English);
              LauncherLanguageComboBox.SelectedIndex = (int) App.Settings.LauncherLanguage.GetValueOrDefault(LauncherLanguage.English);
              LauncherLanguageNoticeTextBlock.Visibility = Visibility.Hidden;
-@@ -134,6 +135,7 @@ namespace XIVLauncher.Windows
+@@ -134,6 +151,7 @@ namespace XIVLauncher.Windows
              App.Settings.GamePath = !string.IsNullOrEmpty(ViewModel.GamePath) ? new DirectoryInfo(ViewModel.GamePath) : null;
              App.Settings.PatchPath = !string.IsNullOrEmpty(ViewModel.PatchPath) ? new DirectoryInfo(ViewModel.PatchPath) : null;
 

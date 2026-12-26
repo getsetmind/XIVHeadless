@@ -76,15 +76,6 @@ $null = New-Item -ItemType Directory "$trial/server","$trial/Profile/pluginConfi
 $client = [IO.Path]::GetFullPath("$trial/server/DalamudMCP.Cli.exe")
 Set-Content -LiteralPath $client 'not an executable'
 if ((Get-TrialMcpCli $trial) -ne $client) {throw 'Wrong MCP CLI.'}
-$access = "$trial/Profile/pluginConfigs/DalamudMCP.json"
-$policy = @{CapabilityPolicies=@{'session.enter'=@{Access=2};'session.exit'=@{Access=1}}}
-$policy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $access
-$rejected = $false
-try { Assert-TrialMcpSessionAccess $trial } catch { $rejected = $_.Exception.Message -like '*session.exit*' }
-if (!$rejected) { throw 'Interactive-only exit accepted in a windowless trial.' }
-$policy.CapabilityPolicies['session.exit'].Access = 2
-$policy | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $access
-Assert-TrialMcpSessionAccess $trial
 $record = "$trial/Profile/pluginConfigs/DalamudMCP/active-instance.json"
 if (Get-TrialMcpPipe $trial 123) { throw 'No discovery file should mean no client.' }
 foreach ($p in 'DalamudMCP.321.0011aa22','unrelated','DalamudMCP.123.7','DalamudMCP.123.0011aa22/other') {

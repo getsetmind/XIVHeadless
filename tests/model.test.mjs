@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { messages, languageFor, setLanguage, t } from '../src/Observer/wwwroot/i18n.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -220,4 +222,36 @@ test('reports automatic 3D pause only while the windowless session owns the flag
   assert.equal(displayMode(g, null), 'ヘッドレス・3D休止中')
   assert.equal(displayMode({ ...g, ownsFlag: false }, null), 'ウィンドウなし')
   assert.equal(displayMode({ ...g, disabled3D: false }, { forwardedDraws: 12, skippedDraws: 48 }), '間引き描画')
+})
+
+test('all observer labels have matching placeholders and localized strings', () => {
+  for (const [key, values] of Object.entries(messages)) {
+    assert.equal(values.length, 3, key)
+    const slots = (s) => s.match(/\{\d+\}/g)?.sort() ?? []
+    for (const text of values) {
+      assert.ok(text.trim(), key)
+      assert.deepEqual(slots(text), slots(values[0]), key)
+    }
+  }
+  for (const file of ['index.html', 'app.js', 'model.js', 'radar.js']) {
+    const contents = readFileSync(new URL('../src/Observer/wwwroot/' + file, import.meta.url), 'utf8')
+    for (const [, id] of contents.matchAll(/(?:data-(?:i18n|label)="|\bt\(')(\w+)/g))
+      assert.ok(Object.hasOwn(messages, id), file + ' ' + id)
+  }
+})
+test('switches languages without changing game data or the selected frame', () => {
+  assert.equal(languageFor('zh-CN'), 'zh')
+  assert.equal(languageFor('fr'), 'en')
+  const history = new Timeline()
+  const snapshot = { frame: 1, phase: 'world', time: new Date().toISOString(), territory: 'Shroud' }
+  history.push(snapshot)
+  try {
+    for (const [tag, text] of [['en-US', 'Connected to Shroud'], ['zh-Hans', '已连接至 Shroud'], ['ja-JP', 'Shroud に接続']]) {
+      setLanguage(tag)
+      history.translateEvents()
+      assert.equal(history.events[0].text, text)
+      assert.equal(history.current.s, snapshot)
+      assert.equal(t('connectedTo', snapshot.territory), text)
+    }
+  } finally { setLanguage('ja') }
 })

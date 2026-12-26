@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { camera, decode, hue, label, pos, isEnemy } from './model.js'
 const tau = 2 * Math.PI
 export class Radar {
@@ -76,7 +77,7 @@ export class Radar {
     this.message = ''
     if (!key) return
     const controller = (this.request = new AbortController())
-    this.message = '地形を読み込み中'
+    this.message = t('mapLoading')
     try {
       const response = await fetch(
         '/api/surface?map=' + encodeURIComponent(key) + '&session=' + encodeURIComponent(session),
@@ -89,11 +90,11 @@ export class Radar {
       if (controller.signal.aborted) return
       this.polygons = decode(data)
       this.message =
-        '歩行面の推定 · キャッシュ ' +
-        (response.headers.get('X-Surface-Variants') === 'multiple' ? '（複数候補）' : '')
+        t('cached') +
+        (response.headers.get('X-Surface-Variants') === 'multiple' ? t('variants') : '')
     } catch {
       if (controller.signal.aborted) return
-      this.message = '地形なし · 対象のみ表示'
+      this.message = t('noTerrain')
     }
     this.painted = ''
     this.draw()
@@ -115,7 +116,7 @@ export class Radar {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.clearRect(0, 0, w, h)
     this.hits = []
-    this.note.textContent = s?.player ? this.message + (this.pitch ? ' · ドラッグで回転' : '') : ''
+    this.note.textContent = s?.player ? this.message + (this.pitch ? t('rotate') : '') : ''
     if (!s?.player) return
     const p = s.player.position
     const cam = camera(p, w, h, this.radius, this.yaw, this.pitch)

@@ -1,63 +1,64 @@
+import { locale, t } from './i18n.js'
 export const colors = { BattleNpc: '#f2ad78', Aetheryte: '#78caff', EventObj: '#d6baf2' }
 export const isEnemy = (actor) => actor.kind === 'BattleNpc' && actor.hostile === true
 export const hue = (actor) => (isEnemy(actor) ? '#ff897a' : colors[actor.kind] || '#aec1d8')
 const kinds = {
-  EventNpc: 'NPC',
-  BattleNpc: '戦闘NPC',
-  Aetheryte: 'エーテライト',
-  EventObj: 'オブジェクト',
-  GatheringPoint: '採集場所',
-  Treasure: '宝箱',
+  EventNpc: 'npc',
+  BattleNpc: 'battleNpc',
+  Aetheryte: 'aetheryte',
+  EventObj: 'object',
+  GatheringPoint: 'node',
+  Treasure: 'chest',
 }
-export const kindLabel = (actor) => kinds[actor.kind] || actor.kind
+export const kindLabel = (actor) => kinds[actor.kind] ? t(kinds[actor.kind]) : actor.kind
 export const label = (actor) => actor.name || kindLabel(actor)
 const conditions = {
-  NormalConditions: '通常',
-  InCombat: '戦闘中',
-  Mounted: '騎乗中',
-  Flying: '飛行中',
-  Swimming: '遊泳中',
-  Diving: '潜水中',
-  Casting: '詠唱中',
-  BetweenAreas: 'エリア移動中',
-  BetweenAreas51: 'エリア移動中',
-  OccupiedInEvent: 'イベント中',
-  WatchingCutscene: 'カットシーン再生中',
-  BoundByDuty: 'コンテンツ中',
-  InDutyQueue: '参加待ち',
-  Dead: '戦闘不能',
-  Crafting: '製作中',
-  Gathering: '採集中',
-  Fishing: '釣り中',
+  NormalConditions: 'normal',
+  InCombat: 'combat',
+  Mounted: 'mounted',
+  Flying: 'flying',
+  Swimming: 'swimming',
+  Diving: 'diving',
+  Casting: 'casting',
+  BetweenAreas: 'zoning',
+  BetweenAreas51: 'zoning',
+  OccupiedInEvent: 'event',
+  WatchingCutscene: 'scene',
+  BoundByDuty: 'duty',
+  InDutyQueue: 'queue',
+  Dead: 'dead',
+  Crafting: 'craft',
+  Gathering: 'gather',
+  Fishing: 'fish',
 }
-export const conditionLabel = (key) => conditions[key] ?? key
+export const conditionLabel = (key) => conditions[key] ? t(conditions[key]) : key
 const dialogs = {
-  ContentsFinderConfirm: 'コンテンツ参加確認',
-  SelectYesno: '確認待ち',
-  SelectOk: '確認待ち',
-  Error: 'エラー',
-  Talk: '会話中',
-  Dialogue: 'メッセージ',
-  Shop: 'ショップ',
-  Request: '納品',
-  SelectString: '選択肢',
-  CutSceneSelectString: '選択肢',
-  SelectIconString: '選択肢',
-  JournalResult: '報酬選択',
+  ContentsFinderConfirm: 'ready',
+  SelectYesno: 'confirm',
+  SelectOk: 'confirm',
+  Error: 'error',
+  Talk: 'talk',
+  Dialogue: 'message',
+  Shop: 'shop',
+  Request: 'delivery',
+  SelectString: 'choice',
+  CutSceneSelectString: 'choice',
+  SelectIconString: 'choice',
+  JournalResult: 'reward',
 }
-export const dialogLabel = (key) => dialogs[key] ?? key
+export const dialogLabel = (key) => dialogs[key] ? t(dialogs[key]) : key
 function disconnected(s) {
   return s?.phase === 'title' && s.dialogs?.some(d => d.addon === 'Dialogue' && d.text?.includes('90002'))
 }
 export function attention(s) {
-  if (disconnected(s)) return 'サーバー切断（90002）'
+  if (disconnected(s)) return t('lost')
   if (!s) return ''
   for (const addon of ['Error', 'ContentsFinderConfirm', 'SelectYesno', 'SelectOk']) {
     if (s.dialogs?.some((d) => d.addon === addon)) return dialogLabel(addon)
   }
   if (s.player?.maxHp > 0 && s.player.hp / s.player.maxHp < 0.3)
-    return s.player.hp === 0 ? '戦闘不能' : 'HP低下'
-  if (s.context?.freeSlots === 0) return '所持品満杯'
+    return s.player.hp === 0 ? t('dead') : t('lowHp')
+  if (s.context?.freeSlots === 0) return t('full')
   return ''
 }
 export function nearbyItems(s, query, kind) {
@@ -75,18 +76,18 @@ export function battleDetails(a) {
   const detail = []
   if (a.level) detail.push('Lv.' + a.level)
   if (a.maxHp > 0 && a.hp != null) detail.push('HP ' + Math.ceil((100 * a.hp) / a.maxHp) + '%')
-  if (a.targetingMe) detail.push('自分を対象')
-  else if (a.inCombat) detail.push('戦闘中')
-  if (a.cast) detail.push('詠唱中 ' + pos(Math.max(0, a.cast.total - a.cast.elapsed)) + '秒')
+  if (a.targetingMe) detail.push(t('targeting'))
+  else if (a.inCombat) detail.push(t('combat'))
+  if (a.cast) detail.push(t('castTime', pos(Math.max(0, a.cast.total - a.cast.elapsed))))
   return detail.join('　')
 }
 export function relativeHeight(player, actor) {
   const delta = actor.position.y - player.position.y
-  return Math.abs(delta) < 0.05 ? '同じ高さ' : pos(Math.abs(delta)) + ' y ' + (delta > 0 ? '上' : '下')
+  return Math.abs(delta) < 0.05 ? t('sameLevel') : pos(Math.abs(delta)) + ' y ' + (delta > 0 ? t('above') : t('below'))
 }
 export const pos = (value) => value.toFixed(1)
 export const stamp = (ms) =>
-  new Date(ms).toLocaleTimeString('ja-JP', {
+  new Date(ms).toLocaleTimeString(locale, {
     hour12: false,
     hour: '2-digit',
     minute: '2-digit',
@@ -124,34 +125,34 @@ export function decode(data) {
   return polygons.sort((a, b) => a.y - b.y)
 }
 export function renderLabel(g) {
-  if (!g) return '描画情報なし'
+  if (!g) return t('unknownRender')
   if (g.nullRequested)
     return g.nullVerified
-      ? 'NULL 確認済み' + (g.hiddenByPlugin ? ' · 非表示' : '')
-      : 'NULL 未確認 · ' + (g.activeAdapter || '確認中')
-  const remaining = Math.ceil(g.remainingMs / 1000) + ' 秒'
-  if (g.draw?.active) return (g.draw.backend === 'warp' ? 'WARP' : 'GPU') + ' 描画停止中　' + remaining
-  if (g.state === 'pending') return '描画を停止中…'
-  if (g.ownsFlag) return '3D 停止中　' + remaining
-  if (g.disabled3D) return '3D 停止中（外部）'
-  if (g.draw?.backend === 'warp') return 'WARP 描画中'
-  return g.disabled3D === false ? '3D 有効' : '描画情報なし'
+      ? t('verified') + (g.hiddenByPlugin ? t('hidden') : '')
+      : t('unverified') + (g.activeAdapter || t('checking'))
+  const remaining = Math.ceil(g.remainingMs / 1000) + t('seconds')
+  if (g.draw?.active) return (g.draw.backend === 'warp' ? 'WARP' : 'GPU') + t('drawPaused') + remaining
+  if (g.state === 'pending') return t('pausing')
+  if (g.ownsFlag) return t('paused') + remaining
+  if (g.disabled3D) return t('external')
+  if (g.draw?.backend === 'warp') return t('warp')
+  return g.disabled3D === false ? t('enabled') : t('unknownRender')
 }
 export function phaseLabel(s) {
-  if (!s) return '接続待ち'
-  if (disconnected(s)) return 'サーバー切断（90002）'
-  if (s.phase === 'world') return s.territory || 'エリアを確認中'
-  if (s.phase === 'loading') return 'エリア移動中'
+  if (!s) return t('waiting')
+  if (disconnected(s)) return t('lost')
+  if (s.phase === 'world') return s.territory || t('area')
+  if (s.phase === 'loading') return t('zoning')
   return (
     {
-      title: 'タイトル画面',
-      'title-movie': 'オープニング再生中',
-      'character-select': 'キャラクター選択',
-      'data-center-select': 'データセンター選択',
-      connecting: 'サーバーに接続中',
-      'login-wait': 'ログイン待ち',
-      loading: '読み込み中',
-    }[s.lobbyScreen] || 'ワールドに入る前'
+      title: t('title'),
+      'title-movie': t('movie'),
+      'character-select': t('selectChar'),
+      'data-center-select': t('selectDc'),
+      connecting: t('connecting'),
+      'login-wait': t('login'),
+      loading: t('loading'),
+    }[s.lobbyScreen] || t('lobby')
   )
 }
 export function diff(old, value) {
@@ -162,25 +163,25 @@ export function diff(old, value) {
     old.territoryId !== value.territoryId ||
     old.lobbyScreen !== value.lobbyScreen
   )
-    return [value.phase === 'world' ? phaseLabel(value) + ' に接続' : phaseLabel(value)]
+    return [value.phase === 'world' ? t('connectedTo', phaseLabel(value)) : phaseLabel(value)]
   const lines = []
   if (!!old.graphics.draw?.active !== !!value.graphics.draw?.active)
-    lines.push(value.graphics.draw?.active ? '描画命令の省略を開始' : '描画命令の省略を終了')
+    lines.push(value.graphics.draw?.active ? t('skipStart') : t('skipEnd'))
   if (old.graphics.disabled3D !== value.graphics.disabled3D)
-    lines.push(value.graphics.disabled3D ? '3D 描画を停止' : '3D 描画を再開')
+    lines.push(value.graphics.disabled3D ? t('pause3d') : t('resume3d'))
   if (old.target?.id !== value.target?.id)
-    lines.push(value.target ? 'ターゲット　' + label(value.target) : 'ターゲット解除')
+    lines.push(value.target ? t('targetPrefix') + label(value.target) : t('cleared'))
   if (!!old.navigation?.busy !== !!value.navigation?.busy)
-    lines.push(value.navigation?.busy ? '経路処理を開始' : '経路処理を終了')
+    lines.push(value.navigation?.busy ? t('navStart') : t('navEnd'))
   for (const d of value.dialogs)
     if (!old.dialogs.some((p) => p.addon === d.addon)) lines.push(dialogLabel(d.addon))
   for (const f of value.conditions) if (!old.conditions.includes(f)) lines.push(conditionLabel(f))
-  if (old.conditions.includes('InCombat') && !value.conditions.includes('InCombat')) lines.push('戦闘終了')
+  if (old.conditions.includes('InCombat') && !value.conditions.includes('InCombat')) lines.push(t('combatEnd'))
   const notice = attention(value)
   if (notice && notice !== attention(old) && !lines.includes(notice)) lines.push(notice)
-  if (old.context?.freeSlots === 0 && value.context?.freeSlots > 0) lines.push('所持品に空きができました')
+  if (old.context?.freeSlots === 0 && value.context?.freeSlots > 0) lines.push(t('space'))
   if (value.player?.cast && old.player?.cast?.actionId !== value.player.cast.actionId)
-    lines.push('詠唱　#' + value.player.cast.actionId)
+    lines.push(t('castEvent') + value.player.cast.actionId)
   return lines
 }
 export class Timeline {
@@ -197,9 +198,15 @@ export class Timeline {
     const frame = { s, ms, segment: this.segment }
     this.frames.push(frame)
     if (this.frames.length > 600) this.frames.shift()
-    for (const text of diff(gap ? null : prev.s, s)) this.events.unshift({ frame, text })
+    const previous = gap ? null : prev.s
+    diff(previous, s).forEach((text, index) => this.events.unshift({ frame, text, previous, index }))
     this.events = this.events.filter((e) => e.frame.ms >= this.frames[0].ms).slice(0, 60)
     if (this.focus && !this.frames.includes(this.focus)) this.focus = this.frames[0]
+  }
+  translateEvents() {
+    for (const event of this.events) {
+      event.text = diff(event.previous, event.frame.s)[event.index] ?? event.text
+    }
   }
   get current() {
     return this.focus || this.frames.at(-1)
@@ -315,9 +322,9 @@ export class Roster {
 
 export function displayMode(graphics, rates) {
   if (!graphics?.windowless) return renderLabel(graphics)
-  if (graphics.state === 'idle3d' && graphics.disabled3D && graphics.ownsFlag) return 'ヘッドレス・3D休止中'
-  if (!rates) return 'ウィンドウなし'
-  if (rates.forwardedDraws === 0 && rates.skippedDraws > 0) return 'ヘッドレス'
-  if (rates.forwardedDraws > 0 && rates.skippedDraws > 0) return '間引き描画'
-  return 'ウィンドウなし'
+  if (graphics.state === 'idle3d' && graphics.disabled3D && graphics.ownsFlag) return t('idle')
+  if (!rates) return t('windowless')
+  if (rates.forwardedDraws === 0 && rates.skippedDraws > 0) return t('headless')
+  if (rates.forwardedDraws > 0 && rates.skippedDraws > 0) return t('throttled')
+  return t('windowless')
 }

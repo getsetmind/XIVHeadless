@@ -21,42 +21,10 @@ function Get-TrialMcpCli([string]$Trial) {
     return (Resolve-Path -LiteralPath (Join-Path (Split-Path $dll) 'server/DalamudMCP.Cli.exe') -ErrorAction Stop).Path
 }
 
-function Assert-TrialMcpSessionAccess([string]$Trial) {
-    $path = Join-Path $Trial 'Profile/pluginConfigs/DalamudMCP.json'
-    if (!(Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw 'Configure the isolated DalamudMCP session permissions before starting Windowless.'
-    }
-    $config = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json -AsHashtable
-    foreach ($scope in 'session.enter','session.exit') {
-        if (!$config.CapabilityPolicies -or [string]$config.CapabilityPolicies[$scope].Access -notin '2','Allow') {
-            throw "Windowless needs an explicit Allow for $scope in the trial DalamudMCP settings."
-        }
-    }
-}
-
 function Get-TrialMcpPipe([string]$Trial, [int]$GameId) {
     $file = Join-Path $Trial 'Profile/pluginConfigs/DalamudMCP/active-instance.json'
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { return }
     $record = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
     if ($record.ProcessId -ne $GameId -or $record.PipeName -cnotmatch "^DalamudMCP\.$GameId\.[0-9a-f]{8}\z") { return }
     return $record.PipeName
-}
-
-function Invoke-TrialSession {
-    param([string]$Cli, [string]$Trial, [Diagnostics.Process]$Game, [string]$Pipe,
-          [ValidateSet('enter','verify','exit','exit-lobby')][string]$Action, [string]$Name)
-    if ($Game.HasExited -or !$Pipe -or $Pipe -cne (Get-TrialMcpPipe $Trial $Game.Id)) {
-        throw 'Trial MCP instance changed. No request sent.'
-    }
-    $parameters = switch ($Action) {
-        'enter'      { 'session','enter','--character',$Name }
-        'verify'     { 'session','enter','--character',$Name,'--verify-only','true' }
-        'exit'       { 'session','exit','--character',$Name }
-        'exit-lobby' { 'session','exit','--from-lobby','true' }
-    }
-    $json = & $Cli --pipe $Pipe @parameters --json 2>$null
-    if ($LASTEXITCODE) { throw "DalamudMCP session $Action unavailable. Check the trial plugin version and capability settings." }
-    $result = $json | ConvertFrom-Json
-    if (!$result.succeeded) { throw "DalamudMCP session $Action stopped. $($result.reason)" }
-    return $result.step
 }

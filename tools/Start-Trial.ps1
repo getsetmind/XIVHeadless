@@ -12,6 +12,7 @@ param(
     [string]$Launcher = "$env:LOCALAPPDATA\XIVLauncher\current\XIVLauncher.exe"
 )
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/Language.ps1"
 $Trial = (Resolve-Path -LiteralPath $Trial).Path
 $profile = Join-Path $Trial 'Profile'
 $install = Join-Path $Trial 'Client'
@@ -90,7 +91,7 @@ foreach ($n in 'movie','sqpack') {
     $folder = Get-Item -LiteralPath "$install\game\$n"
     if ($folder.LinkType -ne 'Junction' -or $folder.LinkTarget -ne "$($meta.GameRoot)\game\$n") {throw "Wrong $n folder"}
 }
-if ($ValidateOnly) {Write-Host "Trial preflight passed. Windowless=$([bool]$meta.Windowless). No launch."; return}
+if ($ValidateOnly) {Write-Host (Get-XhText "起動前の確認が完了しました。" "Preflight checks passed." "启动前检查已完成。"); return}
 # Only the launcher child inherits the renderer selection, even on launch failure.
 $start = [Diagnostics.ProcessStartInfo]::new($Launcher)
 $start.UseShellExecute = $false
@@ -108,12 +109,12 @@ if ($meta.Windowless) {
     $start.Environment['XIVHEADLESS_SURFACE'] = 'composition'
     if (!$InstalledLauncher) {
         $start.Environment['XL_NOAUTOUPDATE'] = 'true'
-        Write-Host 'Private launcher build. Use manual sign-in only.'
+        Write-Host (Get-XhText "専用ランチャーで手動ログインしてください。" "Sign in manually in XIVLauncher." "请在 XIVLauncher 中手动登录。")
     }
 }
 $start.ArgumentList.Add('--roamingPath')
 $start.ArgumentList.Add($profile)
 if ($PrepareLogin -or $ManualLogin) { $start.ArgumentList.Add('--noautologin') }
-Write-Host 'Use XIVLauncher for authentication. Cancel if an update or repair is requested.'
+Write-Host (Get-XhText "更新や修復を求められたらキャンセルしてください。" "Cancel any update or repair prompts." "如果提示更新或修复，请取消。")
 $p = [Diagnostics.Process]::Start($start)
-Write-Host "Trial launcher PID $($p.Id)"
+Write-Host "XIVLauncher PID $($p.Id)"

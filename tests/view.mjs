@@ -59,6 +59,8 @@ document.createElement = (name) => (name === 'canvas' ? createCanvas(960, 560) :
 let source
 Object.assign(globalThis, {
   document,
+  localStorage: { getItem: () => "ja", setItem() {} },
+  Option: function (label, value) { const el = create("option"); el.value = value; el.textContent = label; return el },
   devicePixelRatio: 1,
   ResizeObserver: class {
     observe() {}
@@ -77,13 +79,23 @@ Object.assign(globalThis, {
   setInterval: () => 0,
 })
 const next = () => new Promise((resolve) => setImmediate(resolve))
+Object.defineProperty($('kind'), 'value', { writable: true, value: '' })
 await import('../src/Observer/wwwroot/app.js')
-source.onmessage({ data: JSON.stringify(snapshot) })
+const send = (world) => source.onmessage({ data: JSON.stringify([{key:'test',pid:123,world}]) })
+send(snapshot)
 await next()
 assert.equal($('territory').textContent, snapshot.territory)
 assert.equal($('list').querySelectorAll('button').length, snapshot.nearby.length)
 assert.equal($('list').querySelectorAll('b').length, 0)
 assert.match($('mapnote').textContent, /歩行面/)
+for (const [value, title, condition] of [['en','Observer','Normal'], ['zh','监控','正常'], ['ja','観測','通常']]) {
+  $('language').onchange({target:{value}})
+  await next()
+  assert.equal(document.title, 'XIVHeadless · ' + title)
+  assert.equal($('territory').textContent, snapshot.territory)
+  assert.equal($('total').textContent, '1')
+  if (!live) assert.equal($('condition').textContent, condition)
+}
 function save(id) {
   if (!live) return
   const out = createCanvas(960, 560)
@@ -100,16 +112,14 @@ save('tilt')
 $('filter').value = 'xyz-none'
 $('filter').oninput()
 await next()
-assert.equal($('count').textContent, '0')
+assert.equal($('list').querySelectorAll('button').length, 0)
 $('hold').onclick()
 await next()
-source.onmessage({
-  data: JSON.stringify({
+send({
     ...snapshot,
     frame: snapshot.frame + 1,
     time: new Date(Date.parse(snapshot.time) + 300).toISOString(),
     territory: 'Other',
-  }),
 })
 await next()
 assert.equal($('territory').textContent, snapshot.territory)

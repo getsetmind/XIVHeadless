@@ -27,7 +27,7 @@ internal static class Smoke
                 catch (HttpRequestException) { }
                 await Task.Delay(100, token);
             }
-            foreach (var path in new[] { "", "style.css", "app.js", "radar.js", "model.js" })
+            foreach (var path in new[] { "", "style.css", "app.js", "radar.js", "model.js", "i18n.js" })
             {
                 using var response = await client.GetAsync(path, token);
                 response.EnsureSuccessStatusCode();

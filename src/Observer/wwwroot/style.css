@@ -637,3 +637,9 @@ footer span { font-size: 12px !important }
   .scrubber { gap: 4px; padding-inline: 8px }
   .scrubber button { padding-inline: 8px }
 }
+
+#language { flex: none; width: auto; max-width: 104px; font-size: 13px; padding: 4px 6px }
+@media (max-width: 560px) {
+  #clock, #identity { display: none }
+  #language { max-width: 86px }
+}

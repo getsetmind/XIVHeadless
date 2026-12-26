@@ -1,15 +1,16 @@
 #requires -Version 7
 param([switch]$TestOnly)
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/App/tools/Language.ps1"
 $root = Split-Path $PSScriptRoot
 $app = Join-Path $root 'App'
 $trial = Join-Path $root 'Windowless'
 $backup = Join-Path $root ('Previous-' + [guid]::NewGuid())
 $existing = Test-Path -LiteralPath $app
-if ($existing -and !(Test-Path -LiteralPath "$app\tools\Display.ps1")) {throw "既存フォルダーを確認してください。 $app"}
+if ($existing -and !(Test-Path -LiteralPath "$app\tools\Display.ps1")) {throw (Get-XhText "既存フォルダーを確認してください。 $app" "Check the existing folder at $app" "请检查现有文件夹 $app")}
 if (Get-Process ffxiv_dx11,XIVLauncher,xh,XIVHeadless.Preview -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith("$root\",[StringComparison]::OrdinalIgnoreCase) }) {
-    throw 'インストール版のゲーム、ランチャー、地図、プレビューを終了してください。'
+    throw (Get-XhText 'インストール版のゲーム、ランチャー、地図、プレビューを終了してください。' "Close the installed game, launcher, observer and preview." "请关闭已安装的游戏、启动器、监控和预览程序。")
 }
 function Find-Game {
     $pf = [Environment]::GetFolderPath('ProgramFilesX86')
@@ -23,10 +24,10 @@ function Find-Game {
     if ($TestOnly) {throw 'No default game installation found.'}
     Add-Type -AssemblyName System.Windows.Forms
     $picker = [Windows.Forms.FolderBrowserDialog]::new()
-    $picker.Description = 'FF14 のインストール先を選択してください（boot と game があるフォルダー）'
+    $picker.Description = (Get-XhText 'FF14 のインストール先を選択してください（boot と game があるフォルダー）' "Choose the FFXIV folder containing boot and game." "请选择包含 boot 和 game 的游戏目录。")
     $picker.UseDescriptionForTitle = $true
     try {
-        if ($picker.ShowDialog() -ne 'OK') {throw 'キャンセルしました。'}
+        if ($picker.ShowDialog() -ne 'OK') {throw (Get-XhText 'キャンセルしました。' "Canceled." "已取消。")}
         $path = $picker.SelectedPath
         if (Test-Path -LiteralPath "$path\ffxiv_dx11.exe") {return Split-Path $path}
         return $path
@@ -34,7 +35,7 @@ function Find-Game {
 }
 $fresh = !(Test-Path -LiteralPath $trial)
 if ($fresh) { $game = Find-Game; Write-Host "FF14  $game" }
-elseif (!(Test-Path -LiteralPath "$trial\trial.json")) {throw "既存の設定を確認してください。 $trial"}
+elseif (!(Test-Path -LiteralPath "$trial\trial.json")) {throw (Get-XhText "既存の設定を確認してください。 $trial" "Check the existing profile at $trial" "请检查现有配置 $trial")}
 if ($existing) { [IO.Directory]::Move($app,$backup) }
 $moved = $false
 try {
@@ -64,4 +65,4 @@ foreach ($name in 'XIVHeadless','Preview','Observe') {
     $link.WorkingDirectory = $app
     $link.Save()
 }
-Write-Host 'スタートメニューの XIVHeadless から起動できます。通常のゲームとランチャーを終了してからお使いください。'
+Write-Host (Get-XhText 'スタートメニューの XIVHeadless から起動できます。通常のゲームとランチャーを終了してからお使いください。' "Close the game and launcher, then open XIVHeadless from Start." "请关闭游戏和启动器，然后从开始菜单打开 XIVHeadless。")

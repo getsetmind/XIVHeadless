@@ -9,6 +9,7 @@ param(
     [string]$McpDll = "$PSScriptRoot\..\..\DalamudMCP\src\DalamudMCP.Plugin\bin\Release\DalamudMCP.dll"
 )
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/Language.ps1"
 $game = (Resolve-Path -LiteralPath $GameRoot).Path
 $root = Split-Path $PSScriptRoot
 if (!$Trial) { $Trial = Join-Path "$env:LOCALAPPDATA\XIVHeadless" $(if ($Windowless) {'Windowless'} else {'Trial'}) }
@@ -53,8 +54,8 @@ $launcherConfig = @{
   AskBeforePatchInstall=$true
   UniqueIdCacheEnabled=$false
   OtpServerEnabled=$false
-  Language='Japanese'
-  LauncherLanguage='Japanese'
+  Language=(Get-XhText Japanese English English)
+  LauncherLanguage=(Get-XhText Japanese English SimplifiedChinese)
 }
 if ($Windowless) { $launcherConfig.AdditionalInjectorArgs = '--no-wait' }
 $launcherConfig | ConvertTo-Json | Set-Content -LiteralPath "$profile\launcherConfigV3.json" -Encoding utf8NoBOM
@@ -70,4 +71,4 @@ foreach ($folder in 'movie','sqpack') {
 }
 @{GameRoot=$game; Windowless=[bool]$Windowless; Version=(Get-Content -LiteralPath "$game\game\ffxivgame.ver" -Raw).Trim()
   Renderer=(Get-FileHash -LiteralPath $renderer).Hash} | ConvertTo-Json | Set-Content -LiteralPath "$Trial\trial.json" -Encoding utf8NoBOM
-"Ready: $Trial. No launch performed."
+Get-XhText "専用環境を作成しました。 $Trial" "Created profile in $Trial" "已创建独立配置 $Trial"

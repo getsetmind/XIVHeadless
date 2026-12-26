@@ -19,8 +19,9 @@ if ((git -C $source rev-parse HEAD) -ne $pin -or (git -C $source status --porcel
 if ($WithDisplay) {
     $dest = Join-Path $root 'artifacts/DisplayLauncher'
     if ($Distribution) { $dest = Join-Path $root 'artifacts/DistributionLauncher' }
-    $copy = Join-Path $root 'artifacts/DisplayLauncherSource-v2'
     $patch = Join-Path $root 'launcher/LauncherDisplay.patch'
+    $patchId = (Get-FileHash $patch).Hash.Substring(0,12)
+    $copy = Join-Path $root "artifacts/DisplayLauncherSource-$patchId"
     if (!(Test-Path $copy)) {
         git clone -q --no-local $source $copy
         if ($LASTEXITCODE) {throw 'Launcher copy failed'}
@@ -61,5 +62,5 @@ $files = foreach ($name in $items) {
     $item = Get-Item -LiteralPath "$dest/$name"
     [pscustomobject]@{Name=$name; SHA256=(Get-FileHash -LiteralPath $item.FullName).Hash}
 }
-@{display=[bool]$WithDisplay; commit=$pin; files=$files} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dest/build-info.json" -Encoding utf8NoBOM
+@{display=[bool]$WithDisplay; commit=$pin; patch=$patchId; files=$files} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$dest/build-info.json" -Encoding utf8NoBOM
 Write-Host "Built launcher $pin in $dest"

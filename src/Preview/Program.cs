@@ -19,7 +19,7 @@ internal static class Program
             using var map = MemoryMappedFile.OpenExisting($@"Local\XIVHeadless-Preview-{pid}");
             using var view = map.CreateViewAccessor(0, 64 + 3840 * 2160 * 4);
             ApplicationConfiguration.Initialize();
-            using var form = new Form { Text = "XIVHeadless | 1/5 • 接続中", ClientSize = new Size(960, 540) };
+            using var form = new Form { Text = Language.Text("XIVHeadless | 1/5 • 接続中", "XIVHeadless | 1/5 • Connecting", "XIVHeadless | 1/5 • 正在连接"), ClientSize = new Size(960, 540) };
             using var picture = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black };
             form.Controls.Add(picture);
             using var timer = new System.Windows.Forms.Timer { Interval = 40 };
@@ -46,7 +46,7 @@ internal static class Program
                     view.Write(0, now + 2000);
                     renewed = now;
                 }
-                if (now - received > 5000) form.Text = "XIVHeadless | フレーム待機中";
+                if (now - received > 5000) form.Text = Language.Text("XIVHeadless | フレーム待機中", "XIVHeadless | Waiting for frames", "XIVHeadless | 等待画面");
                 var sequence = view.ReadInt32(8);
                 if ((sequence & 1) != 0 || sequence == last) return;
                 Thread.MemoryBarrier();
@@ -69,7 +69,7 @@ internal static class Program
                 last = sequence;
                 received = now;
                 picture.Invalidate();
-                form.Text = "XIVHeadless | 1/5 • 閉じるとヘッドレスに戻ります";
+                form.Text = Language.Text("XIVHeadless | 1/5 • 閉じるとヘッドレスに戻ります", "XIVHeadless | 1/5 • Close to resume headless mode", "XIVHeadless | 1/5 • 关闭预览后停止渲染");
             };
             timer.Start();
             try { Application.Run(form); }
@@ -78,7 +78,7 @@ internal static class Program
         }
         catch (FileNotFoundException)
         {
-            Console.Error.WriteLine("切替モードでゲームを起動し、初期化後にもう一度実行してください。");
+            Console.Error.WriteLine(Language.Text("切替モードでゲームを起動し、初期化後にもう一度実行してください。", "Launch the game in Switchable mode and try again once it has initialized.", "请先以可切换模式启动游戏，等待初始化完成后重试。"));
             return 1;
         }
     }

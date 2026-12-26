@@ -51,4 +51,4 @@ flowchart LR
 
 上の相対パスは `%LOCALAPPDATA%\XIVHeadless` が基準です。インストール時に [Install.ps1](../packaging/Install.ps1) がアプリ直下の `installation.json` に専用環境の場所を書き込みます。[Display.ps1](../tools/Display.ps1) は明示指定、インストール設定、開発版の既定値の順に参照します。
 
-[build](../build) で依存ソフトをビルドし、[packaging](../packaging) で配布物を作成します。計測スクリプトは [benchmarks](../benchmarks)、旧方式のコマンドは [legacy](../legacy) に置き、インストーラーには含めません。
+[build](../build) で依存ソフトをビルドし、[packaging](../packaging) で配布物を作成します。計測スクリプトは [benchmarks](../benchmarks) に置き、インストーラーには含めません。

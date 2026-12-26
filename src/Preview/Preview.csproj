@@ -4,4 +4,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>XIVHeadless.Preview</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Desktop/Language.cs" Link="Language.cs" />
+  </ItemGroup>
 </Project>

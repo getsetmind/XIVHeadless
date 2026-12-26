@@ -1,3 +1,4 @@
+import { locale, localizePage, setLanguage, t } from './i18n.js'
 import {
   Timeline,
   stamp,
@@ -26,7 +27,7 @@ const roster = new Roster()
 const emptyHistory = new Timeline()
 let history = emptyHistory
 let active = null
-const rateNumber = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 1 })
+let rateNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 const radar = new Radar($('radar'), $('mapnote'), schedule)
 let currentList = '',
   currentEvents = '',
@@ -84,9 +85,7 @@ function inspectAddon(s, addon) {
       addon.width +
       ' × ' +
       addon.height +
-      ' px　値 ' +
-      addon.values +
-      '件',
+      t('addonValues', addon.values),
   )
   const surface = s.graphics.surface
   const layout = $('addon-layout')
@@ -107,13 +106,13 @@ function list(s) {
   if (types.join() !== kindsKey) {
     kindsKey = types.join()
     $('kind').replaceChildren(
-      new Option('全種類', ''),
+      new Option(t('allKinds'), ''),
       ...types.map((kind) => new Option(kindLabel({ kind }), kind)),
     )
   }
   $('kind').value = active?.kind ?? ''
   $('kind').hidden = panel !== 'near'
-  $('filter').placeholder = addon ? 'Addon名・IDで検索' : '名前・種類で検索'
+  $('filter').placeholder = addon ? t('addonSearch') : t('search')
   $('filter').setAttribute('aria-label', $('filter').placeholder)
   for (const tab of panels) $(tab + '-tab').setAttribute('aria-pressed', String(tab === panel))
   put('count', String(all.length))
@@ -132,26 +131,26 @@ function list(s) {
   $('inspect').hidden = !actor || !s?.player
   if (actor && s?.player) {
     put('object-name', label(actor))
-    put('object-kind', isEnemy(actor) ? '敵' : kindLabel(actor))
+    put('object-kind', isEnemy(actor) ? t('enemyType') : kindLabel(actor))
     put(
       'object-position',
       [
         pos(actor.distance) + ' y',
         relativeHeight(s.player, actor),
         battleDetails(actor),
-        actor.maxHp ? actor.hp.toLocaleString('ja-JP') + ' / ' + actor.maxHp.toLocaleString('ja-JP') : '',
-        actor.cast ? '詠唱 #' + actor.cast.actionId : '',
+        actor.maxHp ? actor.hp.toLocaleString(locale) + ' / ' + actor.maxHp.toLocaleString(locale) : '',
+        actor.cast ? t('cast') + actor.cast.actionId : '',
       ]
         .filter(Boolean)
         .join('　'),
     )
   }
   const scope = addon
-    ? '表示中のAddon'
+    ? t('shown')
     : panel === 'enemy'
-      ? '敵対フラグあり・100y以内'
-      : '選択可能・100y以内'
-  put('scope', scope + '　' + rows.length + '件')
+      ? t('hostile')
+      : t('selectable')
+  put('scope', t('scope', scope, rows.length))
   const key = JSON.stringify([
     panel,
     active?.addon,
@@ -202,12 +201,12 @@ function list(s) {
   box.replaceChildren(...nodes)
   if (!nodes.length)
     box.textContent = !s
-      ? '接続待ち'
+      ? t('waiting')
       : addon && !s.addons
-        ? 'ワールド内で取得できます'
+        ? t('worldOnly')
         : panel === 'enemy' && !enemies.length
-          ? '範囲内に敵を検出していません'
-          : '該当する対象はありません'
+          ? t('noEnemies')
+          : t('none')
   box.scrollTop = scroll
   if (focused) nodes.find((r) => r.dataset.actor === focused)?.focus({ preventScroll: true })
   return items
@@ -252,14 +251,14 @@ function events() {
       return btn
     }),
   )
-  if (!entries.length) box.textContent = '記録された変化はありません'
+  if (!entries.length) box.textContent = t('noEvents')
 }
 function render() {
   const f = history.current,
     held = !!history.focus
   const s = held || online ? f?.s : null
   const player = s?.player
-  const state = held ? '履歴' : online ? '接続中' : '未接続'
+  const state = held ? t('history') : online ? t('online') : t('offline')
   put('connection', state)
   $('connection').dataset.state = held ? 'past' : online ? 'live' : 'lost'
   const graphics = s?.graphics
@@ -268,13 +267,13 @@ function render() {
   if (graphics?.draw) {
     const rates = history.drawRates()
     const backend = graphics.draw.backend === 'warp' ? 'WARP' : 'GPU'
-    put('draw-title', '描画の統計　' + backend + (rates ? '' : '　計測中'))
+    put('draw-title', t('statsPrefix') + backend + (rates ? '' : t('measuring')))
     put(
       'visible',
-      graphics.windowless ? 'ゲームウィンドウなし' : graphics.hiddenByPlugin ? 'プラグインで非表示' : '通常',
+      graphics.windowless ? t('noWindow') : graphics.hiddenByPlugin ? t('pluginHidden') : t('normal'),
     )
     for (const id of ['presents', 'forwardedDraws', 'skippedDraws', 'skippedDispatches', 'skippedClears'])
-      put(id, rates ? rateNumber.format(rates[id]) + ' 回/秒' : '—')
+      put(id, rates ? rateNumber.format(rates[id]) + t('perSecond') : '—')
   }
   $('render').classList.toggle(
     'paused',
@@ -288,44 +287,44 @@ function render() {
       ? 'X ' + pos(player.position.x) + '　Y ' + pos(player.position.y) + '　Z ' + pos(player.position.z)
       : '—',
   )
-  put('job', player ? player.job + '　Lv. ' + player.level : 'プレイヤー')
+  put('job', player ? player.job + '　Lv. ' + player.level : t('player'))
   put('identity', active?.name || (active ? 'PID ' + active.pid : ''))
   put('condition', s?.conditions.map(conditionLabel).join(' · ') || '—')
   put(
     'span',
     history.frames.length
-      ? '直近 ' + Math.round((history.frames.at(-1).ms - history.frames[0].ms) / 1000) + ' 秒'
+      ? t('last') + Math.round((history.frames.at(-1).ms - history.frames[0].ms) / 1000) + t('seconds')
       : '',
   )
   for (const id of ['hp', 'mp']) {
     const max = player?.[id === 'hp' ? 'maxHp' : 'maxMp'] || 1
     $(id).max = max
     $(id).value = player?.[id] || 0
-    put(id + 'text', player ? player[id].toLocaleString('ja-JP') : '—')
+    put(id + 'text', player ? player[id].toLocaleString(locale) : '—')
     $(id).title = player ? player[id] + ' / ' + max : ''
   }
   put(
     'cast',
     player?.cast
-      ? '詠唱 #' +
+      ? t('cast') +
           player.cast.actionId +
           '　' +
           pos(player.cast.elapsed) +
           ' / ' +
           pos(player.cast.total) +
-          ' 秒'
+          t('seconds')
       : '',
   )
   put(
     'party',
     s?.party.map((m) => m.job + ' ' + Math.round((m.hp / Math.max(m.maxHp, 1)) * 100) + '%').join('　') || '',
   )
-  put('nav', s?.navigation ? s.navigation.mode + ' · ' + (s.navigation.busy ? '処理中' : '待機中') : '—')
+  put('nav', s?.navigation ? s.navigation.mode + ' · ' + (s.navigation.busy ? t('busy') : t('idleNav')) : '—')
   put('target', s?.target ? label(s.target) + ' · ' + pos(s.target.distance) + ' y' : '—')
   const c = s?.context
   put('slots', c?.freeSlots != null ? c.freeSlots + ' / ' + c.bagCapacity : '—')
   $('more').hidden = !c
-  put('counts', '追跡クエスト ' + (c?.quests.length || 0) + ' 件　FATE ' + (c?.fates.length || 0) + ' 件')
+  put('counts', t('counts', c?.quests.length || 0, c?.fates.length || 0))
   put(
     'detail',
     c
@@ -335,20 +334,20 @@ function render() {
         ].join('\n')
       : '',
   )
-  put('degraded', s?.missing.length ? '取得できません　' + s.missing.join(' / ') : '')
-  put('timing', s ? '取得 ' + s.sampleMicroseconds + ' µs　#' + s.frame : '—')
+  put('degraded', s?.missing.length ? t('missing') + s.missing.join(' / ') : '')
+  put('timing', s ? t('sample') + s.sampleMicroseconds + ' µs　#' + s.frame : '—')
   put('pid', s ? 'PID ' + s.pid : '—')
   put('dialog', s?.dialogs.map((d) => [dialogLabel(d.addon), ...d.text].join('\n')).join('\n') || '')
   $('dialog').hidden = !s?.dialogs.length
   $('empty').hidden = !!player
-  put('empty', s ? '現在地のデータがありません' : 'ゲームからのデータを待っています')
+  put('empty', s ? t('noLocation') : t('waitingData'))
   $('live').disabled = !held
   $('hold').disabled = !f
-  $('hold').textContent = held ? '再開' : '一時停止'
+  $('hold').textContent = held ? t('resume') : t('pause')
   $('history').max = Math.max(0, history.frames.length - 1)
   $('history').value = Math.max(0, history.index)
   $('history').disabled = history.frames.length < 2
-  put('elapsed', held ? '−' + pos((history.frames.at(-1).ms - f.ms) / 1000) + 's' : '現在')
+  put('elapsed', held ? '−' + pos((history.frames.at(-1).ms - f.ms) / 1000) + 's' : t('now'))
   const items = list(s)
   events()
   radar.load(s?.mapKey, active?.key)
@@ -390,7 +389,7 @@ function drawRoster() {
   $('waiting').hidden = !!roster.active
   put(
     'waiting',
-    roster.sessions.size ? '表示するキャラクターを選択してください' : 'ゲームの起動を待っています',
+    roster.sessions.size ? t('pick') : t('waitingGame'),
   )
   for (const [key, button] of buttons) {
     if (!roster.sessions.has(key)) {
@@ -418,11 +417,11 @@ function drawRoster() {
     if (warning) notices++
     button.hidden = onlyAttention && !warning
     button.title = 'PID ' + row.pid
-    const detail = warning || (s?.conditions?.includes('InCombat') ? '戦闘中' : '')
+    const detail = warning || (s?.conditions?.includes('InCombat') ? t('combat') : '')
     const lines = [
       row.name || 'PID ' + row.pid,
-      s ? phaseLabel(s) : '未接続',
-      p ? p.job + '  Lv.' + p.level + '　HP ' + hp + '%' : s ? '接続中' : '応答待ち',
+      s ? phaseLabel(s) : t('offline'),
+      p ? p.job + '  Lv.' + p.level + '　HP ' + hp + '%' : s ? t('online') : t('noResponse'),
       detail,
     ]
     lines.forEach((text, i) => {
@@ -434,7 +433,7 @@ function drawRoster() {
   put('attention-count', String(notices))
   if (onlyAttention) {
     $('waiting').hidden = notices > 0
-    if (!notices) put('waiting', '要確認のキャラはいません')
+    if (!notices) put('waiting', t('allClear'))
   }
 }
 function refresh() {
@@ -448,6 +447,17 @@ function refresh() {
   online = !!active?.online
   drawRoster()
   schedule()
+}
+localizePage()
+$('language').onchange = (event) => {
+  setLanguage(event.target.value)
+  try { localStorage.setItem('xh.language', locale) } catch {}
+  localizePage()
+  rateNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+  currentList = currentEvents = kindsKey = null
+  radar.key = undefined
+  for (const row of roster.sessions.values()) row.timeline.translateEvents()
+  refresh()
 }
 const feed = new EventSource('/api/sessions')
 feed.onmessage = (event) => {

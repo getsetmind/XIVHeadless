@@ -4,7 +4,7 @@
 
 ## どの画面がなくなるか
 
-対象はゲームのメインウィンドウ（クラス名 `FFXIVGAME`）です。従来の `legacy/Warp.cmd` は起動後にこのウィンドウを隠します。`legacy/Windowless.cmd` は起動時から画面への出力先を持たないDXGIスワップチェーンを使います。
+XIVHeadlessは画面への出力先を持たないDXGIスワップチェーンを使います。ゲームのメインウィンドウ（FFXIVGAME）は作成しません。
 
 - XIVLauncherでの手動認証とコマンドの端末は画面に表示されます。補助ウィンドウやエラーダイアログが開く可能性もあります。
 - WindowsのデスクトップとDirect3Dは使います。GPUやモニターを取り外した状態では試していません。
@@ -27,7 +27,7 @@
 
 ## DalamudMCPに接続する
 
-XIVHeadlessは描画と観測を担当します。切替モードの実機テストでは、専用プロファイルのDalamudMCPで汎用Addon操作を組み合わせました。従来のWindowless用スクリプトが要求する `session.enter` と `session.exit` は使いません。
+XIVHeadlessは描画と観測を担当します。切替モードの実機テストでは、専用プロファイルのDalamudMCPで汎用Addon操作を組み合わせました。
 
 以下は開発版での接続手順です。セットアップ版には DalamudMCP や接続用スクリプトを同梱していません。開発版の手順を実行してもセットアップ版には登録されません。
 
@@ -62,7 +62,7 @@ XIVHeadlessは描画と観測を担当します。切替モードの実機テス
 
 ## 初回の設定を復旧する
 
-プラグインが応答しない場合、`legacy/WindowlessStatus.cmd` は起動時の描画記録とプロセスのメインウィンドウの有無だけを表示します。`WindowlessAtStartup=True` でも `World=Unverified` であれば、ワールド入場の確認は済んでいません。この状態ではログを根拠にゲームを操作しません。
+プラグインが応答しない場合は、ワールドへの入場を確認できません。
 
 初回の起動で登録が空になった試験環境に限り、試験用のゲームを終了した後で次の手順を使います。元の設定を保存し、プラグインの登録と表示設定を復旧します。すでに登録がある場合は上書きしません。
 
@@ -74,7 +74,7 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 
 ## 開発環境での再現
 
-[通常版のビルド条件](trial.md)に加えて、x64版のVisual Studio C++ビルドツールとWindows SDKを使います。コマンドはリポジトリ直下で実行します。
+[ビルド手順](../CONTRIBUTING.md)に加えて、x64版のVisual Studio C++ビルドツールとWindows SDKを使います。コマンドはリポジトリ直下で実行します。
 
 ```powershell
 # 独立したテスト。ランチャーもゲームも起動しない
@@ -130,27 +130,3 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 [配布版7.0.20](https://github.com/goatcorp/FFXIVQuickLauncher/releases/tag/7.0.20)では、[Dalamudが待つゲームウィンドウ](https://github.com/goatcorp/Dalamud/blob/ccac3bfac84ca2538148ede23ff390c1bf1197e9/Dalamud.Injector/GameStart.cs)が現れず、タイムアウトする可能性があります。専用環境では、[上流で追加された設定](https://github.com/goatcorp/FFXIVQuickLauncher/blob/7caafa6066a9312eb661682efbb0ebfec015d8af/src/XIVLauncher.Common.Windows/WindowsDalamudRunner.cs#L72-L75)から[標準の `--no-wait` オプション](https://github.com/goatcorp/Dalamud/blob/ccac3bfac84ca2538148ede23ff390c1bf1197e9/Dalamud.Injector/Program.cs)を渡します。認証は通常どおり行います。
 
 ビルドは上流のリビジョンを固定し、ランタイムと一部の.NETパッケージには10.0.16を指定しています。起動時は主要ファイルのハッシュをローカルのビルド記録と照合します。これは配布元による署名の確認とは異なります。ランチャー自身の自動更新を止める設定は専用の起動時に限り適用します。
-
-## 旧版の記録
-
-以下は旧版の DalamudMCP を前提とした履歴です。現行版での入場と終了には使えません。
-
-### 従来のWindowless
-
-実験には[XIVLauncherのソースコード](https://github.com/goatcorp/FFXIVQuickLauncher/tree/7caafa6066a9312eb661682efbb0ebfec015d8af)からこのPCでビルドした版を使います。配布元がサポートするインストーラー版とは異なります。ソースとビルド方法を確認し、この版を使うことに同意した場合だけ起動してください。
-
-1. 実行中のゲームとランチャーを通常の方法で終了し、[DalamudMCPの設定](#dalamudmcpに接続する)を確認します。
-2. `Character.user` に対象のキャラクター名を1行で設定します。認証情報は書きません。
-3. `legacy/Windowless.cmd` を開き、専用のXIVLauncherで手動認証します。ゲームの更新や修復を求められたらキャンセルします。
-4. ゲーム用のウィンドウは出ない想定です。端末に `Verified WARP composition` と表示されると、ワールドでの検証が完了しています。その後は描画を止めたまま端末で待機します。
-
-| 目的 | コマンド |
-| --- | --- |
-| 起動時のウィンドウの有無、接続後のエリアや描画状態を確認する | `legacy/WindowlessStatus.cmd` |
-| ワールド内で再検証する | `pwsh -File tools/Windowless.ps1 -Action Verify` |
-| 描画を再開する | 待機している端末で Ctrl+C。ゲーム用ウィンドウは出ません |
-| ゲームの通常終了を要求する | `legacy/ExitWindowless.cmd` |
-
-終了時はXIVHeadlessがウィンドウなしの動作を確認した後、同じゲームのDalamudMCPに終了を依頼します。ワールド内では、通常状態で[ゲームの終了コマンド](https://jp.finalfantasyxiv.com/lodestone/playguide/db/text_command/6f1f3847024/)を実行し、その直後に出る通常のログアウト確認だけに応答します。参加申請の取り消しなど、別の確認には応答しません。タイトルとキャラクター選択画面ではゲームの終了処理を呼び出します。
-
-戦闘中やロード中は受け付けません。プラグインが起動しない場合、このコマンドでは終了できません。プロセスを強制終了する機能はありません。ウィンドウを出して使う場合は、ゲームの終了後に従来の `legacy/Warp.cmd` で起動し直してください。
