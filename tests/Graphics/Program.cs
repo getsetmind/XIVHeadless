@@ -122,22 +122,22 @@ unsafe
                 lease.Observe(now, true, 1, false, Write);
                 display.Observe(now + 5000, true, 0);
                 string? Request(int cmd) => display.Pause(cmd, lease, now + 5000, 1, disabled, Write);
-                if (Request(Wire.HoldStart | 21) != null || !disabled || Request(Wire.HoldStart | 22) == null)
+                if (Request(RenderCommand.HoldStart | 21) != null || !disabled || Request(RenderCommand.HoldStart | 22) == null)
                     throw new Exception("Failed to obtain an exclusive hold");
-                if (Request(Wire.HoldEnd | 22) == null || !disabled) throw new Exception("Another holder released");
-                if (Request(Wire.BlankBase + 9) != null || Request(Wire.HoldEnd | 21) == null ||
-                    Request(Wire.HoldExtend | 21) == null || !disabled)
+                if (Request(RenderCommand.HoldEnd | 22) == null || !disabled) throw new Exception("Another holder released");
+                if (Request(RenderCommand.BlankBase + 9) != null || Request(RenderCommand.HoldEnd | 21) == null ||
+                    Request(RenderCommand.HoldExtend | 21) == null || !disabled)
                     throw new Exception("A stale request displaced a manual lease");
                 display.End();
                 lease.Release(1, disabled, Write);
-                if (Request(Wire.HoldExtend | 21) == null || disabled)
+                if (Request(RenderCommand.HoldExtend | 21) == null || disabled)
                     throw new Exception("Hold was resurrected");
                 Marshal.ThrowExceptionForHR(chain->Present(0, 0));
                 if (expected == Backend.Warp)
                 {
                     long when = now + 6000;
                     display.Observe(when, true, 0);
-                    if (display.Pause(Wire.BlankBase + 20, lease, when, 1, false, Write) != null ||
+                    if (display.Pause(RenderCommand.BlankBase + 20, lease, when, 1, false, Write) != null ||
                         display.Status(lease, when, disabled, null).State != "pending")
                         throw new Exception("WARP must drain queued frames before suppressing draws");
                     for (int i = 1; i <= 3; i++)
@@ -156,7 +156,7 @@ unsafe
                     lease.Release(1, disabled, Write);
                     Marshal.ThrowExceptionForHR(chain->Present(0, 0));
                     display.Observe(when + 4000, true, 0);
-                    if (display.Pause(Wire.BlankBase + 20, lease, when + 4000, 1, false, Write) != null ||
+                    if (display.Pause(RenderCommand.BlankBase + 20, lease, when + 4000, 1, false, Write) != null ||
                         display.Observe(when + 10001, true, 13999) || display.Blanking)
                         throw new Exception("WARP drain without progress was not cancelled");
                     lease.Release(1, disabled, Write);

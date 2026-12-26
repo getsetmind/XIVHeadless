@@ -89,12 +89,12 @@ internal static unsafe class Fixture
                 {
                     if (item.Token.IsCancellationRequested) { item.Reply.TrySetCanceled(); continue; }
                     string? error = null;
-                    if (item.Command == Wire.Restore)
+                    if (item.Command == RenderCommand.Restore)
                     {
                         display.End();
                         lease.Release(1, paused, Write);
                     }
-                    else if (item.Command != Wire.Snapshot)
+                    else if (item.Command != RenderCommand.Snapshot)
                         error = display.Pause(item.Command, lease, now, 1, paused, Write);
                     var state = display.Status(lease, now, paused, display.Adapter);
                     var w = new World(Protocol.Version, Environment.ProcessId, frame, DateTimeOffset.UtcNow,

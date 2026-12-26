@@ -6,7 +6,7 @@
     <DefineConstants Condition="Exists('$(DalamudDir)/Lumina.dll')">$(DefineConstants);TEST_DIALOG_TEXT</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="Exists('$(DalamudDir)/Lumina.dll')">
-    <Compile Include="../src/Plugin/DialogText.cs" Link="DialogText.cs" />
+    <Compile Include="../src/Plugin/Observation/DialogText.cs" Link="DialogText.cs" />
     <Reference Include="Lumina" HintPath="$(DalamudDir)/Lumina.dll" />
   </ItemGroup>
   <ItemGroup>
@@ -14,5 +14,9 @@
     <Compile Include="../src/Observer/DrawCheck.cs" Link="DrawCheck.cs" />
     <Compile Include="../src/Observer/SurfaceCheck.cs" Link="SurfaceCheck.cs" />
     <Compile Remove="Graphics/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../src/Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />
+    <Compile Include="../src/Plugin/Rendering/RenderLease.cs" Link="RenderLease.cs" />
   </ItemGroup>
 </Project>

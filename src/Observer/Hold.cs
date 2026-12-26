@@ -8,8 +8,8 @@ internal static class Hold
     // on the original lease. A manual 'off' prevents further renewals.
     public static async Task Run(int pid, int? seconds, CancellationToken stop)
     {
-        int owner = Random.Shared.Next(1, Wire.OwnerMask + 1);
-        var baseline = await Wire.Query(pid, Wire.Snapshot, stop);
+        int owner = Random.Shared.Next(1, RenderCommand.OwnerMask + 1);
+        var baseline = await Wire.Query(pid, RenderCommand.Snapshot, stop);
         if (baseline is not { Ok: true, World: { Phase: "world", Player: not null } initial } ||
             initial.Graphics is not { Disabled3D: false, OwnsFlag: false, Draw: { Active: false } reference })
             throw new InvalidOperationException("Start a Switch or Warp trial and enter the world with drawing enabled.");
@@ -20,7 +20,7 @@ internal static class Hold
         bool active = false;
         try
         {
-            var result = await Wire.Query(pid, Wire.HoldStart | owner, stop);
+            var result = await Wire.Query(pid, RenderCommand.HoldStart | owner, stop);
             if (!result.Ok || result.World?.Graphics.OwnsFlag != true)
                 throw new InvalidOperationException(result.Error ?? "Hold rejected. Check the plugin version.");
             Console.WriteLine("Waiting for draw counters. Press Ctrl+C to restore.");
@@ -30,7 +30,7 @@ internal static class Hold
             {
                 await Task.Delay(250, stop);
                 bool renew = active && clock.ElapsedMilliseconds >= nextRenew;
-                var reply = await Wire.Query(pid, renew ? Wire.HoldExtend | owner : Wire.Snapshot, stop);
+                var reply = await Wire.Query(pid, renew ? RenderCommand.HoldExtend | owner : RenderCommand.Snapshot, stop);
                 if (reply is not { Ok: true, World: { } current }) throw new InvalidOperationException(reply.Error ?? "No signal");
                 if (!current.Graphics.OwnsFlag || current.Graphics.State is not ("blank" or "pending"))
                 {
@@ -63,7 +63,7 @@ internal static class Hold
         {
             try
             {
-                var release = await Wire.Query(pid, Wire.HoldEnd | owner, CancellationToken.None);
+                var release = await Wire.Query(pid, RenderCommand.HoldEnd | owner, CancellationToken.None);
                 if (release.Ok) Console.WriteLine("Released draw suppression.");
                 else if (release.Error != "Hold is no longer active") Console.Error.WriteLine(release.Error);
             }

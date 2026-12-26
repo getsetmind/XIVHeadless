@@ -37,7 +37,7 @@ internal static class SurfaceCheck
         var sequence = new Sequence();
         for (int i = 0; i < 85; i++)
         {
-            var reply = await Wire.Query(pid, Wire.Snapshot, stop);
+            var reply = await Wire.Query(pid, RenderCommand.Snapshot, stop);
             if (reply is not { Ok: true, World: { } w })
                 throw new InvalidOperationException("No live game data.");
             if (sequence.Accept(w))

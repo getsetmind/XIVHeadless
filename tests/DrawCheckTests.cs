@@ -17,8 +17,8 @@ internal static class DrawCheckTests
             long frame = 0;
             var serving = Wire.Listen(pid, (command, token) =>
             {
-                if (Wire.IsBlank(command)) { requests++; active = true; }
-                else if (command == Wire.Restore) { restores++; active = false; }
+                if (RenderCommand.IsBlank(command)) { requests++; active = true; }
+                else if (command == RenderCommand.Restore) { restores++; active = false; }
                 frame++;
                 if (active)
                 {

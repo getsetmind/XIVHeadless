@@ -75,7 +75,7 @@ try
         World? last = null;
         for (int i = 0; i < 20; i++)
         {
-            var result = await Wire.Query(pid, Wire.Snapshot, stop.Token);
+            var result = await Wire.Query(pid, RenderCommand.Snapshot, stop.Token);
             if (result is not { Ok: true, World: { } w }) throw new InvalidOperationException("Snapshot missing");
             if (!w.Graphics.NullRequested || !w.Graphics.NullVerified || w.Graphics.ActiveAdapter != "0000:0000")
                 throw new InvalidOperationException($"Active NULL device not verified. State {w.Graphics.State}, adapter {w.Graphics.ActiveAdapter ?? "unknown"}.");
@@ -92,16 +92,8 @@ try
         return 0;
     }
     bool watch = args is ["watch"] or ["watch", _];
-    var command = args switch
-    {
-        ["pause", var value] when int.TryParse(value, out int n) && n is > 0 and <= RenderLease.MaxSeconds => n,
-        ["blank", var value] when int.TryParse(value, out int n) && n is > 0 and <= RenderLease.MaxSeconds => Wire.BlankBase + n,
-        ["blank", var value, "--visible"] when int.TryParse(value, out int n) && n is > 0 and <= RenderLease.MaxSeconds => Wire.VisibleBlankBase + n,
-        ["off"] => Wire.Restore,
-        ["status"] => Wire.Snapshot,
-        _ when watch => Wire.Snapshot,
-        _ => throw new ArgumentException("Invalid command or duration. See xh --help.")
-    };
+    int command = watch ? RenderCommand.Snapshot : RenderCommand.Parse(args, allowVisible: true)
+        ?? throw new ArgumentException("Invalid command or duration. See xh --help.");
     double seconds = watch && args.Length > 1 ? int.Parse(args[1]) : double.PositiveInfinity;
     if (seconds <= 0) throw new ArgumentException("Duration must be positive");
     var timer = Stopwatch.StartNew();

@@ -4,7 +4,6 @@ namespace XIVHeadless;
 // Never undo a flag that was already set by the game or another plugin.
 internal sealed class RenderLease
 {
-    public const int MaxSeconds = 300;
     public const int GraceMs = 3000;
     public bool Owns { get; private set; }
     public string State { get; private set; } = "normal";
@@ -55,7 +54,7 @@ internal sealed class RenderLease
 
     public string? Pause(long now, int seconds, nint identity, bool disabled, Action<bool> write)
     {
-        if (seconds is < 1 or > MaxSeconds) return "duration out of range";
+        if (seconds is < 1 or > RenderCommand.MaxSeconds) return "duration out of range";
         if (identity == 0) return "renderer unavailable or unsupported";
         if (stableSince is not long since || now - since < GraceMs) return "wait for stable, idle gameplay";
         if (disabled && !Owns) return "3D is already disabled by another owner";

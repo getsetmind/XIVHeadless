@@ -8,7 +8,4 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>0.1.0</Version>
   </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)src/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
-  </ItemGroup>
 </Project>

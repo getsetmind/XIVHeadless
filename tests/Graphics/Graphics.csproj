@@ -7,8 +7,12 @@
     <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/Plugin/ActiveDevice.cs" Link="ActiveDevice.cs" />
-    <Compile Include="../../src/Plugin/TrialDisplay.cs" Link="TrialDisplay.cs" />
+    <Compile Include="../../src/Plugin/Rendering/ActiveDevice.cs" Link="ActiveDevice.cs" />
+    <Compile Include="../../src/Plugin/Rendering/TrialDisplay.cs" Link="TrialDisplay.cs" />
     <Reference Include="TerraFX.Interop.Windows" HintPath="$(DalamudDir)/TerraFX.Interop.Windows.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Plugin/Rendering/RenderLease.cs" Link="RenderLease.cs" />
   </ItemGroup>
 </Project>

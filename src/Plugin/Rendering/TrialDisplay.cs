@@ -55,13 +55,13 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
     internal string? Pause(int command, RenderLease lease, long now, nint manager, bool disabled, Action<bool> write)
     {
         if (Requested) return "Cannot switch a NULL device";
-        int op = Wire.HoldOperation(command);
-        int owner = command & Wire.OwnerMask;
-        if (op == Wire.HoldStart && (lease.Owns || Blanking || disabled)) return "Rendering is already paused";
-        if (op is Wire.HoldExtend or Wire.HoldEnd)
+        int op = RenderCommand.HoldOperation(command);
+        int owner = command & RenderCommand.OwnerMask;
+        if (op == RenderCommand.HoldStart && (lease.Owns || Blanking || disabled)) return "Rendering is already paused";
+        if (op is RenderCommand.HoldExtend or RenderCommand.HoldEnd)
         {
             if (holder != owner || !lease.Owns || !Blanking) return "Hold is no longer active";
-            if (op == Wire.HoldEnd)
+            if (op == RenderCommand.HoldEnd)
             {
                 End();
                 lease.Release(manager, disabled, write);
@@ -70,9 +70,9 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
             if (lease.Remaining(now) <= 0 || !disabled || Stats is not { Active: true })
                 return "Hold expired or renderer unavailable";
         }
-        bool blank = op != 0 || Wire.IsBlank(command);
+        bool blank = op != 0 || RenderCommand.IsBlank(command);
         if (blank && !CanBlank) return "No compatible renderer on this session. Start a Switch or Warp trial.";
-        int seconds = op != 0 ? Wire.HoldSeconds : blank ? Wire.BlankDuration(command) : command;
+        int seconds = op != 0 ? RenderCommand.HoldSeconds : blank ? RenderCommand.BlankDuration(command) : command;
         var error = lease.Pause(now, seconds, manager, disabled, write);
         if (error != null) return error;
         // WARP can take longer to finish one full scene than the native
@@ -91,7 +91,7 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
             return "Renderer is no longer ready.";
         }
         holder = op == 0 ? 0 : owner;
-        keepVisible = Wire.IsVisibleBlank(command);
+        keepVisible = RenderCommand.IsVisibleBlank(command);
         if (keepVisible) Show();
         if (!blank && Blanking) End();
         return null;

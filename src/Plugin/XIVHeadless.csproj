@@ -11,4 +11,7 @@
     </Reference>
     <None Update="XIVHeadless.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

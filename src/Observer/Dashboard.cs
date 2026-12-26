@@ -164,7 +164,7 @@ internal static class Dashboard
             {
                 try
                 {
-                    var reply = await Wire.Query(pid, Wire.Snapshot, token);
+                    var reply = await Wire.Query(pid, RenderCommand.Snapshot, token);
                     MapKey = reply.Ok ? reply.World?.MapKey : null;
                     Latest = reply.Ok && reply.World != null ? JsonSerializer.Serialize(reply.World, Protocol.Json) : null;
                 }

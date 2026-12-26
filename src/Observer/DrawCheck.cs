@@ -14,11 +14,11 @@ internal static class DrawCheck
             return w;
         }
 
-        var before = await Get(Wire.Snapshot, token);
+        var before = await Get(RenderCommand.Snapshot, token);
         if (before.Phase != "world" || before.Graphics is not { Disabled3D: false, OwnsFlag: false, Draw: { Active: false } start })
             throw new InvalidOperationException("Start a Switch or Warp trial and enter the world with drawing enabled.");
         await Task.Delay(600, token);
-        var normal = await Get(Wire.Snapshot, token);
+        var normal = await Get(RenderCommand.Snapshot, token);
         if (normal.Graphics.Draw is not { Active: false } ready || ready.ForwardedDraws <= start.ForwardedDraws ||
             normal.Graphics is not { Disabled3D: false, OwnsFlag: false } || before.TerritoryId != normal.TerritoryId)
             throw new InvalidOperationException("No baseline rendering or area changed.");
@@ -26,14 +26,14 @@ internal static class DrawCheck
         World? first = null, previous = null;
         try
         {
-            var accepted = await Get(Wire.BlankBase + 30, token);
+            var accepted = await Get(RenderCommand.BlankBase + 30, token);
             requested = true;
             if (!accepted.Graphics.OwnsFlag) throw new InvalidOperationException("Request rejected.");
             int count = 0;
             for (int i = 0; i < 70 && count < 20; i++)
             {
                 await Task.Delay(160, token);
-                var w = await Get(Wire.Snapshot, token);
+                var w = await Get(RenderCommand.Snapshot, token);
                 if (w.Phase != "world" || w.Player == null || w.TerritoryId != before.TerritoryId ||
                     w.Graphics is not { OwnsFlag: true, Disabled3D: true, Draw: { } d } ||
                     d.Backend != ready.Backend || w.Missing.Length > 0 || w.Graphics.ActiveAdapter != before.Graphics.ActiveAdapter)
@@ -54,7 +54,7 @@ internal static class DrawCheck
         }
         finally
         {
-            if (requested) await Get(Wire.Restore, CancellationToken.None);
+            if (requested) await Get(RenderCommand.Restore, CancellationToken.None);
         }
 
         var a = first.Graphics.Draw;
@@ -62,7 +62,7 @@ internal static class DrawCheck
         for (int i = 0; i < 15; i++)
         {
             await Task.Delay(250, token);
-            var w = await Get(Wire.Snapshot, token);
+            var w = await Get(RenderCommand.Snapshot, token);
             if (w.Phase == "world" && w.Frame > previous.Frame &&
                 w.Graphics is { Disabled3D: false, OwnsFlag: false, HiddenByPlugin: false, Draw: { Active: false } restored } &&
                 restored.ForwardedDraws > b.ForwardedDraws)

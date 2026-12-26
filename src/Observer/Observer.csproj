@@ -4,4 +4,7 @@
     <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
   </PropertyGroup>
   <ItemGroup><Content Update="wwwroot/**/*" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

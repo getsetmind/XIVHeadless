@@ -6,6 +6,17 @@ void Check(bool valid, string name)
     if (!valid) throw new Exception(name);
     count++;
 }
+Check(RenderCommand.Parse(["pause", "1"], false) == 1, "pause minimum");
+Check(RenderCommand.Parse(["blank", "300"], false) == 1300, "blank wire compatibility");
+Check(RenderCommand.Parse(["blank", "1", "--visible"], true) == 2001, "CLI visible mode");
+Check(RenderCommand.Parse(["blank", "1", "--visible"], false) == null, "chat rejects CLI-only mode");
+Check(RenderCommand.Parse(["off"], false) == 0 && RenderCommand.Parse(["status"], false) == -1, "wire opcodes");
+foreach (var invalid in new[] { "-1", "0", "301", "1.1", "2147483648" })
+    Check(RenderCommand.Parse(["pause", invalid], true) == null, "reject duration " + invalid);
+foreach (int invalid in new[] { -2, 301, 1000, 1301, 2000, 2301, RenderCommand.HoldStart, int.MaxValue })
+    Check(!RenderCommand.IsValid(invalid), "reject invalid wire opcode " + invalid);
+Check(RenderCommand.IsValid(RenderCommand.HoldExtend | 1), "accept hold renewal with owner");
+
 #if TEST_DIALOG_TEXT
 object nativeLabel = new Lumina.Text.ReadOnly.ReadOnlySeString("客室に移動する");
 Check(DialogText.Read(nativeLabel) == "客室に移動する", "read a boxed in-game string");
@@ -126,7 +137,7 @@ foreach (int v in new[] { -1, 0, 1, 300, 301, -2, int.MaxValue, 999, 1000, 1001,
     Check(v is >= -1 and <= 300 or >= 1001 and <= 1300 ? result.Ok && result.Error == v.ToString() : !result.Ok, "wire limits " + v);
 }
 Check(seen == 6, "invalid commands never dispatched");
-foreach (var op in new[] { Wire.HoldStart, Wire.HoldExtend, Wire.HoldEnd })
+foreach (var op in new[] { RenderCommand.HoldStart, RenderCommand.HoldExtend, RenderCommand.HoldEnd })
 {
     Check(!(await Wire.Query(Environment.ProcessId, op, cts.Token)).Ok, "zero owner rejected");
     Check((await Wire.Query(Environment.ProcessId, op | 42, cts.Token)).Ok, "valid hold operation");
@@ -136,8 +147,8 @@ Check(seen == 9, "no empty owner dispatch");
 foreach (int retired in Enumerable.Range(-111, 12).Append(-200).Append(-210))
     Check(!(await Wire.Query(Environment.ProcessId, retired, cts.Token)).Ok && seen == 9,
         "gameplay command rejected: " + retired);
-Check(Wire.BlankDuration(2001) == 1 && Wire.BlankDuration(2300) == 300 &&
-    Wire.IsBlank(2001) && Wire.IsBlank(2300) && !Wire.IsBlank(2000) && !Wire.IsBlank(2301), "visible blank bounds");
+Check(RenderCommand.BlankDuration(2001) == 1 && RenderCommand.BlankDuration(2300) == 300 &&
+    RenderCommand.IsBlank(2001) && RenderCommand.IsBlank(2300) && !RenderCommand.IsBlank(2000) && !RenderCommand.IsBlank(2301), "visible blank bounds");
 cts.Cancel();
 await serve.WaitAsync(TimeSpan.FromSeconds(1));
 Check(Terrain.Find("../bad") == null, "map key checked");
