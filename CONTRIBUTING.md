@@ -27,7 +27,7 @@ dotnet run --project tests -c Release
 
 ```powershell
 ./build/Build-Windowless.ps1
-./build/Build-SurfaceLauncher.ps1 -WithDisplay
+./build/Build-SurfaceLauncher.ps1 -Distribution
 ./tools/Test-TrialProfile.ps1
 ./packaging/Build-Installer.ps1
 ```
@@ -38,7 +38,7 @@ dotnet run --project tests -c Release
 ./artifacts/XIVHeadless-Setup.exe --test
 ```
 
-配布前に [外部コンポーネント](THIRD_PARTY.md) と [ランチャーのソース](launcher/README.md) を確認してください。セットアップEXEだけでソース配布の準備は完了しません。
+配布版は専用の `artifacts/DistributionLauncher` を使います。開発用の `-WithDisplay` の出力とは分けてください。パッケージ作成時には [依存関係](THIRD_PARTY.md) と [ランチャーのソース](launcher/README.md) を収録し、未登録のバイナリやライセンス文の欠落を検査します。配布前にテスト環境の `App/XIVLauncher-Source.zip` を別の場所に展開し、`./launcher/Build-Source.ps1` で再ビルドしてください。
 
 ## 変更を提出する前に
 

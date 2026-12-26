@@ -9,12 +9,14 @@ XIVHeadless's independent code is MIT licensed. The following components retain 
 | .NET | [dotnet/runtime](https://github.com/dotnet/runtime) | Runtime for the launcher, observer and preview. |
 | Dalamud | [Dalamud](https://github.com/goatcorp/Dalamud) | Plugin host and development references, supplied separately. |
 
-The installer includes the upstream launcher and renderer notices as
-`XIVLauncher-LICENSE.txt` and `ReShade-LICENSE.md`. The launcher also ships
-aria2 notices in its Resources directory. The installer does not contain
-FFXIV game data, user profiles, or DalamudMCP.
+The distribution installer includes the modified launcher source and build instructions in `XIVLauncher-Source.zip`. The upstream licenses are `XIVLauncher-LICENSE.txt` and `ReShade-LICENSE.md`. `licenses/packages.csv` identifies the exact runtime dependencies from the three .NET manifests. License texts and available notices are grouped by package and version. The renderer notices are under `licenses/ReShade/`.
 
-This inventory is not a complete license audit of transitive dependencies.
-Before publishing a binary release, check its actual contents, include the
-applicable notices and provide the corresponding modified launcher source
-and build instructions for that release.
+The distribution target excludes Xceed Extended WPF Toolkit, the Steam native libraries and the optional aria2 executable. The managed Facepunch Steamworks wrapper remains. Never substitute a development publish directory when preparing a distribution installer. FFXIV data, user profiles and DalamudMCP are not bundled.
+
+For packages with legacy license URLs the build uses the following upstream notices or package author declarations. These are attribution sources, not a guarantee that the current upstream revision matches every historical release.
+
+- [CredentialManager](https://github.com/AdysTech/CredentialManager/blob/master/LICENSE), [Dragablz](https://github.com/ButchersBoy/Dragablz/blob/master/LICENSE), [Cecil](https://github.com/jbevain/cecil/blob/master/LICENSE.txt), [SharedMemory](https://github.com/justinstenning/SharedMemory/blob/main/LICENSE.md), [Facepunch.Steamworks](https://github.com/Facepunch/Facepunch.Steamworks/blob/master/LICENSE).
+- [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) for Castle.Core and packages declaring Apache-2.0.
+- The [Config.Net author statement](https://www.nuget.org/packages/Config.Net/5.2.1) covers all Config.Net binaries and NuGet packages under MIT. The original 4.14.23 license link no longer resolves. Version-specific attribution comes from the package metadata.
+
+Inspect the generated inventory again when updating dependencies. This inventory does not certify rights in upstream branding, embedded artwork or separately installed software.

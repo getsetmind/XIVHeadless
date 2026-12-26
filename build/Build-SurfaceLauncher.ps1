@@ -1,6 +1,7 @@
 #requires -Version 7
 [CmdletBinding()]
-param([switch]$WithDisplay)
+param([switch]$WithDisplay, [switch]$Distribution)
+if ($Distribution) { $WithDisplay = $true }
 $ErrorActionPreference='Stop'
 $root = Split-Path $PSScriptRoot
 $source = Join-Path $root 'artifacts/FFXIVQuickLauncher-windowless'
@@ -17,7 +18,8 @@ if (!(Test-Path -LiteralPath $source)) {
 if ((git -C $source rev-parse HEAD) -ne $pin -or (git -C $source status --porcelain)) {throw 'Unverified launcher checkout'}
 if ($WithDisplay) {
     $dest = Join-Path $root 'artifacts/DisplayLauncher'
-    $copy = Join-Path $root 'artifacts/DisplayLauncherSource'
+    if ($Distribution) { $dest = Join-Path $root 'artifacts/DistributionLauncher' }
+    $copy = Join-Path $root 'artifacts/DisplayLauncherSource-v2'
     $patch = Join-Path $root 'launcher/LauncherDisplay.patch'
     if (!(Test-Path $copy)) {
         git clone -q --no-local $source $copy
@@ -40,6 +42,7 @@ $settings = "$source/src/XIVLauncher/Settings/ILauncherSettingsV3.cs"
 if (!(Select-String -LiteralPath $settings -SimpleMatch 'AdditionalInjectorArgs' -Quiet)) {throw 'Window wait option missing'}
 $common = @('-c','Release','--source','https://api.nuget.org/v3/index.json','--nologo','-v:q',
     "-p:CustomAfterMicrosoftCommonTargets=$root/launcher/SurfacePackages.targets",'-p:WarningsAsErrors=NU1903%3BNU1904')
+if ($Distribution) { $common += '-p:XhDistribution=true' }
 Push-Location "$source/src"
 try {
     dotnet build 'XIVLauncher.PatchInstaller/XIVLauncher.PatchInstaller.csproj' @common

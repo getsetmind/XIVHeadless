@@ -21,19 +21,24 @@ Copy-Item -LiteralPath "$repo\LICENSE","$repo\THIRD_PARTY.md" -Destination $app
 foreach ($file in 'Renderer\ReShade Setup.exe','Renderer\ReShade64.dll') {
     Copy-Item -LiteralPath "$repo\artifacts\SurfaceTrial\$file" -Destination "$surface\$file"
 }
-$src = "$repo\artifacts\DisplayLauncher"
+$src = "$repo\artifacts\DistributionLauncher"
+if (!(Test-Path "$src/build-info.json")) {throw "Run build/Build-SurfaceLauncher.ps1 -Distribution first."}
 foreach ($file in Get-ChildItem -LiteralPath $src -File -Recurse) {
     $rel = [IO.Path]::GetRelativePath($src,$file.FullName)
-    if ($rel -notmatch '^(?:[a-z]{2,3}(?:-[a-z]+)?\\)?[^\\]+\.(dll|exe)$|^Resources\\(aria2c-xl.exe|COPYING.aria2|LICENSE.txt|CHANGELOG.txt)$|^(build-info|XIVLauncher.deps|XIVLauncher.runtimeconfig)\.json$') {continue}
+    if ($file.Name -match '^(steam_api(64)?\.dll|aria2c-xl\.exe|Xceed\.)') {throw "Unexpected file in distribution: $rel"}
+    if ($rel -notmatch '^(?:[a-z]{2,3}(?:-[a-z]+)?\\)?[^\\]+\.(dll|exe)$|^(build-info|XIVLauncher.deps|XIVLauncher.runtimeconfig)\.json$') {continue}
     $null = [IO.Directory]::CreateDirectory((Split-Path "$launcher\$rel"))
     Copy-Item -LiteralPath $file.FullName -Destination "$launcher\$rel"
 }
-Copy-Item -LiteralPath "$repo\artifacts\DisplayLauncherSource\LICENSE" -Destination "$app\XIVLauncher-LICENSE.txt"
+Copy-Item -LiteralPath "$repo\artifacts\DisplayLauncherSource-v2\LICENSE" -Destination "$app\XIVLauncher-LICENSE.txt"
 Copy-Item -LiteralPath "$repo\artifacts\SurfaceBuild\ReShade\LICENSE.md" -Destination "$app\ReShade-LICENSE.md"
 foreach ($part in 'Observer','Preview') {
     dotnet publish "$repo\src\$part" -r win-x64 -c Release --self-contained true -o "$surface\$part" --source https://api.nuget.org/v3/index.json -p:DebugType=None -v:q
     if ($LASTEXITCODE) {throw "Publish failed: $part"}
 }
+& "$PSScriptRoot/Write-Notices.ps1" -App $app
+& "$PSScriptRoot/Export-LauncherSource.ps1" -Build $build -App $app
+& "$PSScriptRoot/Test-Distribution.ps1" -App $app
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$build\app.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
 $out = "$repo\artifacts\XIVHeadless-Setup.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/resource:$build\app.zip,payload" "/out:$out" "$PSScriptRoot\Setup.cs"
