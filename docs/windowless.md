@@ -13,9 +13,9 @@ XIVHeadlessは画面への出力先を持たないDXGIスワップチェーン�
 
 ## ヘッドレス起動とプレビュー
 
-専用環境を用意し、`pwsh -File build/Build-Windowless.ps1` と `pwsh -File build/Build-SurfaceLauncher.ps1 -WithDisplay` を実行します。専用版は固定した上流リビジョンの別コピーに `launcher/LauncherDisplay.patch` を適用して作ります。通常のXIVLauncherに設定項目は追加されません。
+開発版のビルド手順は[開発ガイド](../CONTRIBUTING.md)を参照してください。
 
-ゲームとランチャーを終了して `XIVHeadless.cmd` を開きます。専用版の **設定 → ゲーム設定 → XIVHeadless** で「切替モード」（初期値）か「完全ヘッドレス」を選び、保存してログインします。選択は専用プロファイルの `HeadlessFixed` に保存され、ゲーム起動時に反映されます。起動スクリプトはキャラクター選択や入場を行いません。
+ゲームとランチャーを終了して `XIVHeadless.cmd` を開きます。XIVHeadlessで切替モードまたは完全ヘッドレスを選ぶと、本家のXIVLauncherが起動します。前回の選択は専用環境の `display-mode.txt` に保存します。旧版の `HeadlessFixed` は初回の既定値にだけ使います。
 
 切替モードでゲームが初期化された後、`Preview.cmd` で閲覧用の別ウィンドウを開きます。閉じるか最小化すると次のフレーム境界で描画停止に戻ります。最小化したウィンドウを戻すと、プレビューも再開します。異常終了時は約2秒で停止します。再表示するにはもう一度 `Preview.cmd` を実行します。固定モードではプレビュー用の共有メモリを作りません。
 
@@ -82,7 +82,7 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 ./tools/Test-TrialProfile.ps1
 
 # 専用ランチャーをビルドして、未使用のテスト環境を新規作成する場合だけ実行
-./build/Build-SurfaceLauncher.ps1 -WithDisplay
+./build/Build-SurfaceLauncher.ps1
 ./tools/New-Trial.ps1 -Windowless
 
 # 起動前の検査のみ
@@ -138,7 +138,7 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\UpstreamTest"
 ./tools/Start-Trial.ps1 -Mode Warp -Display switchable -Trial $trial
 ```
 
-手動ログイン後に別の端末から `./tools/Display.ps1 -Mode preview -Trial "$env:LOCALAPPDATA\XIVHeadless\UpstreamTest"` でプレビューを開けます。配布用の `XIVHeadless.cmd` は設定画面を追加した専用ランチャーを使います。
+手動ログイン後に別の端末から `./tools/Display.ps1 -Mode preview -Trial "$env:LOCALAPPDATA\XIVHeadless\UpstreamTest"` でプレビューを開けます。配布版も同じ起動方法です。
 
 2026年12月27日のタイトル画面での検証では、20回ともゲームウィンドウは0個、DXGIの出力先はNULLでした。共有メモリでプレビューを要求すると、33回のPresentで1296×759の画像が6回更新されました。要求の解除後は24回のPresentで描画の転送が0件でした。描画面の計測値は [15フレームごと](../native/surface-present.inl) に更新されます。この検証にはワールド入場と固定モードでの実ゲーム起動を含みません。
 

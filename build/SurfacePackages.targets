@@ -3,7 +3,4 @@
   <ItemGroup>
     <PackageVersion Update="System.Collections.Immutable;System.Drawing.Common;System.Text.Encodings.Web;System.Threading.Channels;System.Text.Json" Version="10.0.16" />
   </ItemGroup>
-  <ItemGroup Condition="'$(XhDistribution)' == 'true'">
-    <Content Remove="steam_api.dll;steam_api64.dll;Resources\aria2c-xl.exe" />
-  </ItemGroup>
 </Project>

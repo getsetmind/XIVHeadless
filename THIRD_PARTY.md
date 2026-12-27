@@ -1,22 +1,10 @@
-# Components and notices
+# Third-party components
 
-XIVHeadless's independent code is MIT licensed. The following components retain their own licenses.
+The Windows installer contains XIVHeadless, the renderer and the .NET runtimes for Observer and Preview. See `licenses/packages.csv` in the installed application for runtime versions and attribution.
 
-| Component | Source | Use |
-| --- | --- | --- |
-| XIVLauncher | [FFXIVQuickLauncher at 7caafa6](https://github.com/goatcorp/FFXIVQuickLauncher/tree/7caafa6066a9312eb661682efbb0ebfec015d8af) | Dedicated launcher, modified with the GPLv3 patch and dependency overrides in `launcher/`. |
-| ReShade | [ReShade 6.9.1](https://github.com/crosire/reshade/tree/564c6c1b0c5fe5861ce3adc3ce8573ef9ecd492a) | Renderer and setup program. See [upstream license](https://github.com/crosire/reshade/blob/564c6c1b0c5fe5861ce3adc3ce8573ef9ecd492a/LICENSE.md). |
-| .NET | [dotnet/runtime](https://github.com/dotnet/runtime) | Runtime for the launcher, observer and preview. |
-| Dalamud | [Dalamud](https://github.com/goatcorp/Dalamud) | Plugin host and development references, supplied separately. |
+- [ReShade 6.9.1](https://github.com/crosire/reshade/tree/564c6c1b0c5fe5861ce3adc3ce8573ef9ecd492a) provides the renderer and its setup program. See `ReShade-LICENSE.md` and `licenses/ReShade/` in the installation.
+- [.NET](https://github.com/dotnet/runtime) license texts and available notices are grouped by package in `licenses/`.
+- [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher/tree/7caafa6066a9312eb661682efbb0ebfec015d8af) is a separate application under its [upstream license](https://github.com/goatcorp/FFXIVQuickLauncher/blob/7caafa6066a9312eb661682efbb0ebfec015d8af/LICENSE). The installer contains no launcher binary or source archive. When the installed launcher lacks support for additional injector arguments, setup downloads the pinned upstream source and builds it locally with .NET 10 and NuGet. The build sets package versions without patching the source. Upstream dependencies have their own terms, including the [Xceed Community License](https://github.com/xceedsoftware/wpftoolkit/blob/master/license.md). Do not redistribute the local launcher build as part of an XIVHeadless release.
+- [Dalamud](https://github.com/goatcorp/Dalamud), DalamudMCP and game data are not bundled.
 
-The distribution installer includes the modified launcher source and build instructions in `XIVLauncher-Source.zip`. The upstream licenses are `XIVLauncher-LICENSE.txt` and `ReShade-LICENSE.md`. `licenses/packages.csv` identifies the exact runtime dependencies from the three .NET manifests. License texts and available notices are grouped by package and version. The renderer notices are under `licenses/ReShade/`.
-
-The distribution target excludes Xceed Extended WPF Toolkit, the Steam native libraries and the optional aria2 executable. The managed Facepunch Steamworks wrapper remains. Never substitute a development publish directory when preparing a distribution installer. FFXIV data, user profiles and DalamudMCP are not bundled.
-
-For packages with legacy license URLs the build uses the following upstream notices or package author declarations. These are attribution sources, not a guarantee that the current upstream revision matches every historical release.
-
-- [CredentialManager](https://github.com/AdysTech/CredentialManager/blob/master/LICENSE), [Dragablz](https://github.com/ButchersBoy/Dragablz/blob/master/LICENSE), [Cecil](https://github.com/jbevain/cecil/blob/master/LICENSE.txt), [SharedMemory](https://github.com/justinstenning/SharedMemory/blob/main/LICENSE.md), [Facepunch.Steamworks](https://github.com/Facepunch/Facepunch.Steamworks/blob/master/LICENSE).
-- [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) for Castle.Core and packages declaring Apache-2.0.
-- The [Config.Net author statement](https://www.nuget.org/packages/Config.Net/5.2.1) covers all Config.Net binaries and NuGet packages under MIT. The original 4.14.23 license link no longer resolves. Version-specific attribution comes from the package metadata.
-
-Inspect the generated inventory again when updating dependencies. This inventory does not certify rights in upstream branding, embedded artwork or separately installed software.
+The MIT license in this repository covers the independent XIVHeadless code. Third-party components retain their original terms.

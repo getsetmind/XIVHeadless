@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Null','Normal','Switch','Warp')][string]$Mode,
-    [ValidateSet('fixed','switchable','launcher')][string]$Display,
+    [ValidateSet('fixed','switchable')][string]$Display,
     [switch]$KeepWindow,
     [switch]$PrepareLogin,
     [switch]$ManualLogin,
@@ -31,10 +31,10 @@ $settings = Get-Content -LiteralPath "$profile\launcherConfigV3.json" -Raw | Con
 if ($settings.GamePath -ne $install) {
     throw 'Unexpected launcher test path'
 }
-if ($Display -eq 'launcher' -and $InstalledLauncher) {throw 'Display settings require the dedicated launcher.'}
 if ($Display -and !$meta.Windowless) {throw 'Display modes require a Windowless profile.'}
 if ($InstalledLauncher -and !$meta.Windowless) {throw '-InstalledLauncher is for a Windowless profile only.'}
 if ($meta.Windowless) {
+    if (!$Display) { $Display = 'switchable' }
     if ($Mode -ne 'Warp' -or $KeepWindow -or $PSBoundParameters.ContainsKey('Launcher')) {
         throw 'Windowless requires WARP and a verified launcher. Use -InstalledLauncher for the standard installation.'
     }
@@ -47,11 +47,10 @@ if ($meta.Windowless) {
             throw "Installed XIVLauncher $($support.Version) cannot request --no-wait. Game was not launched."
         }
     } else {
-        $build = if ($Display -eq 'launcher') {'DisplayLauncher'} else {'SurfaceLauncher'}
-        $dir = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/$build").Path
+        $dir = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/SurfaceLauncher").Path
         $Launcher = Join-Path $dir 'XIVLauncher.exe'
         $info = Get-Content -LiteralPath "$dir/build-info.json" -Raw | ConvertFrom-Json
-        if ($Display -eq 'launcher' -and !$info.display) {throw 'Build the dedicated launcher with -WithDisplay.'}
+        if ($info.display -or $info.patch) {throw 'An upstream launcher build is required.'}
         if ($info.commit -cne '7caafa6066a9312eb661682efbb0ebfec015d8af') {throw 'Unsupported launcher revision'}
         foreach ($file in 'XIVLauncher.exe','XIVLauncher.dll','XIVLauncher.Common.Windows.dll','XIVLauncher.Common.dll','System.Text.Json.dll','coreclr.dll') {
             $expected = @($info.files | Where-Object Name -ceq $file)
@@ -105,7 +104,7 @@ if ($Mode -ne 'Normal') {
     if (!$KeepWindow -and !$meta.Windowless) { $start.Environment['XIVHEADLESS_HIDE'] = '1' }
 }
 if ($meta.Windowless) {
-    if ($Display -and $Display -ne 'launcher') { $start.Environment['XIVHEADLESS_DISPLAY'] = $Display.ToLowerInvariant() }
+    $start.Environment['XIVHEADLESS_DISPLAY'] = $Display.ToLowerInvariant()
     $start.Environment['XIVHEADLESS_SURFACE'] = 'composition'
     if (!$InstalledLauncher) {
         $start.Environment['XL_NOAUTOUPDATE'] = 'true'

@@ -12,18 +12,18 @@ The preview is read-only. It doesn’t forward mouse clicks or keystrokes. For c
 
 You’ll need Windows x64, PowerShell 7 and an up-to-date copy of FFXIV. The packaged build doesn’t support Steam accounts.
 
-1. Close FFXIV and your usual launcher. Run `XIVHeadless-Setup.exe`. If prompted, select the folder containing `boot` and `game`.
-2. Open `XIVHeadless` from the Start menu and sign in manually. The default **Switchable** mode lets you open the preview at any time.
+1. Close FFXIV and your usual launcher. Run `XIVHeadless-Setup.exe` from [Releases](https://github.com/getsetmind/XIVHeadless/releases). If prompted, select the folder containing `boot` and `game`.
+2. Open `XIVHeadless` from the Start menu, choose a mode and sign in through XIVLauncher. The default **Switchable** mode lets you open the preview at any time.
 3. Start `XIVHeadless Observe` and [open the map](http://127.0.0.1:17351/). Use the language menu in the upper right to change the display language.
 
-If you never need a preview, choose **Headless only** under the launcher’s game settings before signing in. Changing modes requires restarting the game.
+If you never need a preview, choose **Headless only** in XIVHeadless before signing in. Changing modes requires restarting the game.
 
 ## Launcher and updates
 
-The installer includes a separate build of [goatcorp/XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher) with display settings for XIVHeadless. It doesn’t include Square Enix’s official launcher. The dedicated profile lives under `%LOCALAPPDATA%\XIVHeadless\Desktop`.
+Setup uses an existing compatible [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher). Otherwise it downloads the upstream source and builds it locally. This can take several minutes and requires internet access. Without .NET 10 SDK, setup downloads a temporary SDK (about 290 MiB). The dedicated profile lives under `%LOCALAPPDATA%\XIVHeadless\Desktop`.
 
 **Cancel any update or repair prompt in the dedicated launcher.** The client shares `movie` and `sqpack` with your regular installation. Update FFXIV through your usual launcher, then recreate the dedicated environment.
 
 Documentation in Japanese · [Map and CLI](docs/observer.md) · [Build instructions](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Measurements](docs/results.md)
 
-The independent XIVHeadless code uses the [MIT license](LICENSE). The XIVLauncher modifications use [GPLv3](launcher/LICENSE). See [third-party notices](THIRD_PARTY.md).
+The independent XIVHeadless code uses the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md).

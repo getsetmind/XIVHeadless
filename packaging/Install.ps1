@@ -36,12 +36,28 @@ function Find-Game {
 $fresh = !(Test-Path -LiteralPath $trial)
 if ($fresh) { $game = Find-Game; Write-Host "FF14  $game" }
 elseif (!(Test-Path -LiteralPath "$trial\trial.json")) {throw (Get-XhText "既存の設定を確認してください。 $trial" "Check the existing profile at $trial" "请检查现有配置 $trial")}
+# Prepare the launcher in staging. A failed download must not displace a working installation.
+$stage = Join-Path $PSScriptRoot App
+$installed = "$env:LOCALAPPDATA\XIVLauncher\current"
+$compatible = $false
+if (Test-Path -LiteralPath "$installed/XIVLauncher.exe") {
+    try { $compatible = (& "$stage/tools/Test-LauncherSupport.ps1" -Directory $installed).CanRequestNoWait }
+    catch { Write-Verbose "Cannot use the installed launcher: $_" }
+}
+if (!$compatible) {
+    Write-Host (Get-XhText "XIVLauncher を本家ソースからビルドしています。数分かかります。" "Building XIVLauncher from upstream source. This may take a few minutes." "正在从上游源码构建 XIVLauncher，可能需要几分钟。")
+    $log = Join-Path $root launcher-build.log
+    try { & "$stage/build/Build-SurfaceLauncher.ps1" 1> $log }
+    catch { throw "XIVLauncher build failed ($log). $_" }
+    $local = & "$stage/tools/Test-LauncherSupport.ps1" -Directory "$stage/artifacts/SurfaceLauncher"
+    if (!$local.CanRequestNoWait) { throw "Built launcher lacks --no-wait support." }
+}
 if ($existing) { [IO.Directory]::Move($app,$backup) }
 $moved = $false
 try {
     [IO.Directory]::Move("$PSScriptRoot\App",$app)
     $moved = $true
-    @{Trial=$trial} | ConvertTo-Json | Set-Content -LiteralPath "$app\installation.json" -Encoding utf8NoBOM
+    @{Trial=$trial; UseInstalledLauncher=[bool]$compatible} | ConvertTo-Json | Set-Content -LiteralPath "$app\installation.json" -Encoding utf8NoBOM
     if ($fresh) {
         & "$app\tools\New-Trial.ps1" -Windowless -GameRoot $game -Trial $trial -McpDll ''
     } else {

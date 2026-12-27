@@ -9,6 +9,7 @@ try {
             if ($errors) { throw "$script $errors" }
         }
     }
+    & ./tools/Test-DisplayMode.ps1
     # Keep these outputs separate from any running dashboard and plugin.
     foreach ($project in 'src/Observer','src/Preview','tests') {
         dotnet build $project -c Release --artifacts-path artifacts/check --source https://api.nuget.org/v3/index.json -v:q

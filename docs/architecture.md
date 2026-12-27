@@ -4,7 +4,8 @@
 
 ```mermaid
 flowchart LR
-    Launcher[XIVLauncher] -->|起動時の設定| Game
+    Mode[XIVHeadless] -->|環境変数| Launcher[XIVLauncher]
+    Launcher -->|起動時の設定| Game
     subgraph Game[FFXIV]
         Plugin[Plugin] --> Sampler[Observation]
         Plugin --> Render[Rendering]
@@ -25,7 +26,7 @@ flowchart LR
 | 通信形式を変える | [Protocol](../src/Protocol) | 既存のコマンド番号とJSONの互換性を確認する |
 | 地図とCLIを変える | [Observer](../src/Observer) | 履歴と選択状態をプロセスごとに分ける |
 | 映像を表示する | [Preview](../src/Preview) と [native](../native) | ビューアーが応答しなくてもゲームの更新を止めない |
-| 起動時の設定を変える | [launcher](../launcher) と [tools](../tools) | 通常版の設定に書き込まない |
+| 起動時の設定を変える | [起動モード](../tools/DisplayMode.ps1) と [起動処理](../tools/Start-Trial.ps1) | 通常版の設定に書き込まない |
 
 ### 観測と制御
 

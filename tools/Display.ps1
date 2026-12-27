@@ -3,16 +3,15 @@
 param(
     [ValidateSet('launcher','preview')][string]$Mode = 'launcher',
     [string]$Trial,
+    [ValidateSet('switchable','fixed')][string]$Display,
     [switch]$ValidateOnly
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Language.ps1"
-if (!$Trial) {
-    $config = Join-Path (Split-Path $PSScriptRoot) installation.json
-    $Trial = if (Test-Path -LiteralPath $config) {
-        (Get-Content -LiteralPath $config -Raw | ConvertFrom-Json).Trial
-    } else { "$env:LOCALAPPDATA\XIVHeadless\Windowless" }
-}
+. "$PSScriptRoot/DisplayMode.ps1"
+$config = Join-Path (Split-Path $PSScriptRoot) installation.json
+$installation = if (Test-Path -LiteralPath $config) { Get-Content -LiteralPath $config -Raw | ConvertFrom-Json }
+if (!$Trial) { $Trial = $installation.Trial ?? "$env:LOCALAPPDATA\XIVHeadless\Windowless" }
 $Trial = (Resolve-Path -LiteralPath $Trial).Path
 $meta = Get-Content -LiteralPath "$Trial/trial.json" -Raw | ConvertFrom-Json
 if (!$meta.Windowless) { throw 'Windowless profile required.' }
@@ -27,6 +26,12 @@ if ($Mode -eq 'preview') {
 }
 if (!$ValidateOnly) {
     if (Get-Process -Name ffxiv_dx11,XIVLauncher -ErrorAction SilentlyContinue) {throw (Get-XhText 'ゲームとランチャーを終了してから実行してください。' "Close the game and launcher first." "请先关闭游戏和启动器。")}
+    if (!$Display) {
+        $Display = Select-DisplayMode (Get-DisplayMode $Trial)
+        if (!$Display) {return}
+    }
     & "$PSScriptRoot/Update-TrialRenderer.ps1" -Trial $Trial
 }
-& "$PSScriptRoot/Start-Trial.ps1" -Mode Warp -Trial $Trial -Display $Mode -ValidateOnly:$ValidateOnly
+if (!$Display) { $Display = Get-DisplayMode $Trial }
+& "$PSScriptRoot/Start-Trial.ps1" -Mode Warp -Trial $Trial -Display $Display -ValidateOnly:$ValidateOnly -InstalledLauncher:([bool]$installation.UseInstalledLauncher)
+if (!$ValidateOnly) { Set-Content -LiteralPath "$Trial/display-mode.txt" -Value $Display -Encoding utf8NoBOM }

@@ -6,17 +6,6 @@ $out = "$App\licenses"
 $null = New-Item -Type Directory $out
 $cache = (dotnet nuget locals global-packages --list).Split(': ',2)[1]
 if (!$cache -or !(Test-Path -LiteralPath $cache)) {throw 'NuGet cache missing'}
-$mit = (Get-Content "$repo/LICENSE" -Raw).Split('Permission is hereby granted',2)[1]
-$legacy = @{
-    'AdysTech.CredentialManager/1.8.0'='CredentialManager'
-    'Castle.Core/4.4.0'='Apache-2.0'
-    'Config.Net/4.14.23'='MIT'
-    'Config.Net.Json/4.14.23'='MIT'
-    'Dragablz/0.0.3.234'='Dragablz'
-    'goaaats.Steamworks/2.3.4'='Facepunch.Steamworks'
-    'Mono.Cecil/0.9.6.1'='cecil'
-    'SharedMemory/2.3.2'='SharedMemory'
-}
 $packages = @{}
 foreach ($manifest in Get-ChildItem "$App/artifacts" -Recurse -Filter '*.deps.json') {
     $data = Get-Content $manifest.FullName -Raw | ConvertFrom-Json -AsHashtable
@@ -31,23 +20,16 @@ $inventory = foreach ($id in $packages.Keys | Sort-Object) {
     $spec = Get-ChildItem -LiteralPath $dir -Filter '*.nuspec'
     $m = ([xml](Get-Content -LiteralPath $spec.FullName -Raw)).package.metadata
     $license = $m.license.InnerText
-    $notice = $legacy[$id] ?? $license
     $dest = "$out\$($id.Replace('/','-'))"
     $null = New-Item -Type Directory $dest
     $copyright = $m.copyright ?? $m.authors
     $files = Get-ChildItem -LiteralPath $dir -File -Recurse |
         Where-Object Name -Match '^(LICEN[CS]E|THIRD-PARTY-NOTICES|NOTICE|COPYING)(\..*)?$'
     foreach ($file in $files) { Copy-Item -LiteralPath $file.FullName -Destination $dest }
-    if ($notice -eq 'MIT' -and !$files) {
-        "MIT License`n`n$copyright`n`nPermission is hereby granted$mit" | Set-Content "$dest/LICENSE.txt"
-    } elseif ($notice -eq 'Apache-2.0' -or ($legacy.ContainsKey($id) -and $notice -ne 'MIT')) {
-        Copy-Item -LiteralPath "$PSScriptRoot/licenses/$notice.txt" -Destination $dest
-    } elseif (($notice -ne 'MIT' -and $id -ne 'CommandLineParser/2.9.1') -or !$files) {
-        throw "Review license of $id before packaging."
-    }
+    if ($license -ne 'MIT' -or !($files | Where-Object Name -match '^LICENSE')) {throw "Review license of $id before packaging."}
     [pscustomobject]@{
         package=$id
-        license=if ($notice -eq 'Apache-2.0') {'Apache-2.0'} else {'MIT'}
+        license=$license
         attribution=$copyright
         source=$m.repository.url ?? $m.projectUrl
         manifests=$packages[$id] -join ', '
