@@ -125,6 +125,23 @@ $trial = "$env:LOCALAPPDATA\XIVHeadless\Windowless"
 
 このPCのFF14本体ではハードリンク作成が拒否され、ファイルのシンボリックリンクも通常権限で作成できませんでした。実ゲームでは従来の分離ディレクトリを使います。通常のゲームフォルダには専用レンダラーを配置しません。
 
+## 本家の開発版で起動する
+
+本家の [7caafa6](https://github.com/goatcorp/FFXIVQuickLauncher/commit/7caafa6066a9312eb661682efbb0ebfec015d8af) では、表示設定のパッチを適用せずに切替モードでタイトル画面まで起動できました。ソースは変更せず、ビルド時の .NET ランタイムと一部の依存バージョンには従来どおり指定を加えています。モードはランチャーの外で選びます。
+
+[描画モジュールとプラグイン](../CONTRIBUTING.md) をビルドしてから、リポジトリ直下で実行します。新規プロファイルの作成は初回だけです。
+
+```powershell
+./build/Build-SurfaceLauncher.ps1
+$trial = "$env:LOCALAPPDATA\XIVHeadless\UpstreamTest"
+./tools/New-Trial.ps1 -Windowless -Trial $trial
+./tools/Start-Trial.ps1 -Mode Warp -Display switchable -Trial $trial
+```
+
+手動ログイン後に別の端末から `./tools/Display.ps1 -Mode preview -Trial "$env:LOCALAPPDATA\XIVHeadless\UpstreamTest"` でプレビューを開けます。配布用の `XIVHeadless.cmd` は設定画面を追加した専用ランチャーを使います。
+
+2026年12月27日のタイトル画面での検証では、20回ともゲームウィンドウは0個、DXGIの出力先はNULLでした。共有メモリでプレビューを要求すると、33回のPresentで1296×759の画像が6回更新されました。要求の解除後は24回のPresentで描画の転送が0件でした。描画面の計測値は [15フレームごと](../native/surface-present.inl) に更新されます。この検証にはワールド入場と固定モードでの実ゲーム起動を含みません。
+
 ## 起動時にランチャーを分ける理由
 
 [配布版7.0.20](https://github.com/goatcorp/FFXIVQuickLauncher/releases/tag/7.0.20)では、[Dalamudが待つゲームウィンドウ](https://github.com/goatcorp/Dalamud/blob/ccac3bfac84ca2538148ede23ff390c1bf1197e9/Dalamud.Injector/GameStart.cs)が現れず、タイムアウトする可能性があります。専用環境では、[上流で追加された設定](https://github.com/goatcorp/FFXIVQuickLauncher/blob/7caafa6066a9312eb661682efbb0ebfec015d8af/src/XIVLauncher.Common.Windows/WindowsDalamudRunner.cs#L72-L75)から[標準の `--no-wait` オプション](https://github.com/goatcorp/Dalamud/blob/ccac3bfac84ca2538148ede23ff390c1bf1197e9/Dalamud.Injector/Program.cs)を渡します。認証は通常どおり行います。
