@@ -10,7 +10,10 @@
     <Reference Include="Lumina" HintPath="$(DalamudDir)/Lumina.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../src/Shared/PreviewClock.cs" Link="PreviewClock.cs" />
+    <Compile Include="../src/Preview/FrameReader.cs" Link="FrameReader.cs" />
     <Compile Include="../src/Observer/Terrain.cs" Link="Terrain.cs" />
+    <Compile Include="../src/Observer/Sessions.cs" Link="Sessions.cs" />
     <Compile Include="../src/Observer/DrawCheck.cs" Link="DrawCheck.cs" />
     <Compile Include="../src/Observer/SurfaceCheck.cs" Link="SurfaceCheck.cs" />
     <Compile Remove="Graphics/**/*.cs" />

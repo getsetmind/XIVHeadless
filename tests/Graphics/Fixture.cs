@@ -83,7 +83,7 @@ internal static unsafe class Fixture
             {
                 var now = Environment.TickCount64;
                 ++frame;
-                lease.Observe(now, true, 1, paused, Write);
+                lease.Observe(now, IdleScene.World, 1, paused, Write);
                 if (!display.Observe(now, true, lease.Remaining(now))) lease.Release(1, paused, Write);
                 while (queue.TryDequeue(out var item))
                 {

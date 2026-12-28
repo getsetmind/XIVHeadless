@@ -67,6 +67,11 @@ unsafe
                 Marshal.ThrowExceptionForHR(chain->GetDesc(&actual));
                 if (actual.OutputWindow != HWND.NULL) throw new Exception("Unexpected DXGI output window");
                 Console.WriteLine("Managed surface verified, no game HWND");
+                if (Environment.GetEnvironmentVariable("XIVHEADLESS_DISPLAY") == "switchable")
+                {
+                    ViewerCheck.Run(d, chain);
+                    return;
+                }
             }
             if (active.Adapter == null || active.Mode != expected || active.Verified != (expected == Backend.Null))
                 throw new Exception("Active device mismatch");
@@ -119,7 +124,7 @@ unsafe
                 var lease = new RenderLease();
                 bool disabled = false;
                 void Write(bool value) => disabled = value;
-                lease.Observe(now, true, 1, false, Write);
+                lease.Observe(now, IdleScene.World, 1, false, Write);
                 display.Observe(now + 5000, true, 0);
                 string? Request(int cmd) => display.Pause(cmd, lease, now + 5000, 1, disabled, Write);
                 if (Request(RenderCommand.HoldStart | 21) != null || !disabled || Request(RenderCommand.HoldStart | 22) == null)

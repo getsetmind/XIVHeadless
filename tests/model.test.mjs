@@ -110,6 +110,48 @@ test('history caps memory and breaks the trail across area, reload or outage', (
   log.push(world(1, 2))
   assert.equal(log.trail().length, 1)
 })
+test('history reuses identical rows and preserves every change without changing earlier frames', () => {
+  const log = new Timeline()
+  const a = {
+    ...world(10), nearby: [{ id: 1, position: point(), hp: 100 }, { id: 2, hostile: true }],
+    addons: [{ name: 'List', id: 80, x: 35 }], context: { quests: [{ id: 2, step: 3 }] },
+  }
+  const b = { ...structuredClone(a), ...world(11) }
+  const c = { ...structuredClone(a), ...world(12) }
+  delete c.nearby[1].hostile
+  c.addons[0].x++
+  c.context.quests[0].step++
+  log.push(a)
+  log.push(b)
+  log.push(c)
+  const [start, middle, end] = log.frames.map(f => f.s)
+  assert.equal(start.nearby, middle.nearby)
+  assert.equal(start.addons, middle.addons)
+  assert.equal(start.context, middle.context)
+  assert.equal(start.nearby[0], end.nearby[0])
+  assert.notEqual(start.nearby[1], end.nearby[1])
+  assert.deepEqual(end, c)
+  assert.equal(start.nearby[1].hostile, true)
+  assert.equal(start.addons[0].x, 35)
+  assert.equal(start.context.quests[0].step, 3)
+  const d = { ...structuredClone(c), ...world(13) }
+  d.nearby[0].position.z += 0.0001
+  d.nearby[1].hostile = false
+  log.push(d)
+  assert.deepEqual(log.current.s, d)
+  assert.equal(end.nearby[0].position.z, 0)
+  const moving = { ...structuredClone(d), ...world(14) }
+  moving.nearby[0].distance = 11.7
+  const prior = log.current.s
+  log.push(moving)
+  assert.equal(log.current.s.nearby[0].position, prior.nearby[0].position)
+  assert.equal(log.current.s.nearby[0].distance, 11.7)
+  assert.equal(prior.nearby[0].distance, undefined)
+  const e = { ...structuredClone(d), ...world(15, 2) }
+  log.push(e)
+  assert.equal(log.current.s.nearby, e.nearby)
+})
+
 test('event detection includes render, cast, dialogue, target and route', () => {
   const a = world(1),
     b = world(2)

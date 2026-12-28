@@ -39,6 +39,10 @@ try {
     $env:XIVHEADLESS_SURFACE = 'composition'
     & $exe
     if ($LASTEXITCODE) {throw "Managed surface failed. See $dir"}
+    $env:XIVHEADLESS_DISPLAY = 'switchable'
+    & $exe
+    if ($LASTEXITCODE) {throw "Managed preview failed. See $dir"}
+    $env:XIVHEADLESS_DISPLAY = $null
     if ($Exercise) {
         $xh = (Resolve-Path "$root/artifacts/SurfaceTrial/Observer/xh.exe").Path
         $p=Start-Process -FilePath $exe -WorkingDirectory $dir -PassThru -WindowStyle Hidden -ArgumentList '--exercise' -RedirectStandardOutput stdout.txt -RedirectStandardError stderr.txt

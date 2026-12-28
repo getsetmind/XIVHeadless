@@ -39,7 +39,7 @@ function Add-SurfaceChanges([string]$File, [hashtable]$Changes) {
         }
         'dxgi_swapchain.hpp' {
             $key = 'bool _is_initialized = false;'
-            $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_next_frame = 0;' + $indent + 'struct ID3D11Texture2D *_xiv_readback = nullptr;'
+            $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_last_frame = 0;' + $indent + 'struct ID3D11Texture2D *_xiv_readback = nullptr;'
         }
         'dxgi_swapchain.cpp' {
             $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"' + $newline + '#include "d3d11/preview.hpp"'

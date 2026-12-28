@@ -17,6 +17,8 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
     private bool hide = Environment.GetEnvironmentVariable("XIVHEADLESS_HIDE") == "1";
     private HWND ours;
     private long next, renew, lastPresentAt, started;
+    private bool pacing;
+    private long nextPace;
     private ulong initialSkips;
     private ulong? drainFrame;
     private int holder;
@@ -166,6 +168,24 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
         if (hide && !keepVisible && inWorld && (Verified || active)) Hide();
         else Show();
         return true;
+    }
+
+    internal void Pace(long now, bool idle)
+    {
+        idle = idle && Windowless && !Blanking;
+        if (idle ? now < nextPace : !pacing) return;
+        try
+        {
+            bool accepted = ActiveDevice.PaceIdle(getDevice(), idle);
+            pacing = idle && accepted;
+            nextPace = idle ? now + (accepted ? 400 : 3000) : 0;
+        }
+        catch (InvalidOperationException)
+        {
+            // Device lost. The last request expires even if the plugin unloads.
+            pacing = false;
+            nextPace = 0;
+        }
     }
 
     internal void End()

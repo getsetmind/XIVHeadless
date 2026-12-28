@@ -24,7 +24,7 @@ internal sealed class PreviewDemand : IDisposable
                     $@"Local\XIVHeadless-Preview-{Environment.ProcessId}", MemoryMappedFileRights.Read);
                 view = map.CreateViewAccessor(0, sizeof(long), MemoryMappedFileAccess.Read);
             }
-            return view.ReadInt64(0) <= now;
+            return !PreviewClock.Active(view.ReadInt64(0));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

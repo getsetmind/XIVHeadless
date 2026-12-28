@@ -1,4 +1,7 @@
+using System.IO.MemoryMappedFiles;
+using System.Numerics;
 using XIVHeadless;
+using XIVHeadless.Preview;
 
 int count = 0;
 void Check(bool valid, string name)
@@ -43,7 +46,7 @@ var lease = new RenderLease();
 bool value = false;
 int writes = 0;
 void Write(bool v) { value = v; writes++; }
-void Tick(long t, bool ready = true, int id = 1) => lease.Observe(t, ready, id, value, Write);
+void Tick(long t, bool ready = true, int id = 1) => lease.Observe(t, ready ? IdleScene.World : IdleScene.None, id, value, Write);
 string? Pause(long t, int seconds = 10) => lease.Pause(t, seconds, 1, value, Write);
 Tick(0);
 Check(Pause(2999) != null && !value, "startup grace");
@@ -82,10 +85,52 @@ Check(Pause(30200) == null, "pause before dispose");
 lease.Release(1, value, Write);
 Check(!value && !lease.Owns, "unload restores");
 
+Check(PreviewClock.Active(2501, 1) && !PreviewClock.Active(2502, 1) && !PreviewClock.Active(5, 5)
+    && !PreviewClock.Active(0, 50) && !PreviewClock.Active(-1, 0), "viewer deadline matches native limits");
+// A small mapping also proves the reader never asks for a full 4K view.
+using (var map = MemoryMappedFile.CreateNew(null, 64 + 4 * 800 * 600))
+using (var publisher = map.CreateViewAccessor())
+using (var reader = new FrameReader(map))
+{
+    void Publish(int sequence, int width, int height)
+    {
+        publisher.Write(12, width);
+        publisher.Write(16, height);
+        publisher.Write(64, (byte)sequence);
+        publisher.Write(8, sequence);
+    }
+    Publish(2, 40, 30);
+    reader.Request();
+    Check(PreviewClock.Active(publisher.ReadInt64(0)), "heartbeat uses the renderer clock");
+    Check(!reader.TryRead(out _, out _) && reader.Buffer.Length == 0, "no stale first frame or allocation");
+    Publish(3, 40, 30);
+    Check(!reader.TryRead(out _, out _), "ignore in-progress preview");
+    Publish(4, 40, 30);
+    Check(reader.TryRead(out int w, out int h) && w == 40 && h == 30 &&
+        reader.Buffer.Length == 4800 && reader.Buffer[0] == 4, "read exact preview extent");
+    var buffer = reader.Buffer;
+    reader.Request();
+    Publish(6, 40, 30);
+    Check(reader.TryRead(out _, out _) && buffer == reader.Buffer && buffer[0] == 6, "reuse preview buffer");
+    Publish(8, 800, 600);
+    Check(reader.TryRead(out _, out _) && reader.Buffer.Length == 1920000, "grow preview");
+    Publish(10, 40, 30);
+    Check(reader.TryRead(out _, out _) && reader.Buffer.Length == 4800, "shrink preview");
+    Publish(12, 3841, 20);
+    Check(!reader.TryRead(out _, out _), "invalid size rejected");
+    reader.Stop();
+    Check(publisher.ReadInt64(0) == 0 && reader.Buffer.Length == 0, "minimize releases demand and buffer");
+    Publish(14, 40, 30);
+    reader.Request();
+    Check(!reader.TryRead(out _, out _), "resume waits for fresh frame");
+    Publish(16, 40, 30);
+    Check(reader.TryRead(out _, out _) && reader.Buffer[0] == 16, "resume gets fresh frame");
+}
+
 var idle = new RenderLease();
 void IdleTick(long now, bool requested = true, bool safe = true)
 {
-    idle.Observe(now, safe, 1, value, Write);
+    idle.Observe(now, safe ? IdleScene.World : IdleScene.None, 1, value, Write);
     idle.UpdateIdle(now, requested, 1, value, Write);
 }
 IdleTick(0);
@@ -123,6 +168,50 @@ value = false;
 IdleTick(7200);
 IdleTick(11000);
 Check(!value && !idle.Owns, "do not fight an external release");
+
+var lobby = new RenderLease();
+void LobbyTick(long now, IdleScene scene, bool viewer = false)
+{
+    lobby.Observe(now, scene, 1, value, Write);
+    lobby.UpdateIdle(now, !viewer, 1, value, Write);
+}
+LobbyTick(0, IdleScene.Disconnected);
+LobbyTick(2999, IdleScene.Disconnected);
+Check(!value, "disconnect needs grace");
+LobbyTick(3000, IdleScene.Disconnected);
+Check(value && lobby.Owns && lobby.State == "idle3d", "disconnect auto pause");
+Check(lobby.ShouldPace(3000, null), "disconnected scene permits idle pacing");
+Check(lobby.Pause(3100, 5, 1, true, Write) != null, "no manual pause on disconnect");
+LobbyTick(3200, IdleScene.Title);
+Check(!value && !lobby.Owns, "idle scene transition releases old pause");
+LobbyTick(6100, IdleScene.Title);
+Check(!value, "new scene has independent grace");
+LobbyTick(6200, IdleScene.Title);
+Check(value && lobby.Owns, "stable title auto pause");
+LobbyTick(6300, IdleScene.Title, viewer: true);
+Check(!value && !lobby.Owns, "preview wakes title");
+Check(!lobby.ShouldPace(6300, null), "no pacing while viewing");
+LobbyTick(6500, IdleScene.Title);
+LobbyTick(9600, IdleScene.Title);
+LobbyTick(9700, IdleScene.None);
+Check(!value && !lobby.Owns, "connection or character select leaves auto pause");
+LobbyTick(9800, IdleScene.Title);
+LobbyTick(13000, IdleScene.Title);
+LobbyTick(13100, IdleScene.World);
+Check(!value && lobby.Pause(13100, 5, 1, value, Write) != null, "no grace carried into world");
+LobbyTick(16200, IdleScene.World);
+Check(value && lobby.Owns, "idle world still eligible");
+var pose = new Vector4(1, 2, 3, 0);
+Check(!lobby.ShouldPace(16200, pose), "stationary grace begins");
+LobbyTick(19100, IdleScene.World);
+Check(!lobby.ShouldPace(19100, pose), "wait for stable position");
+LobbyTick(19200, IdleScene.World);
+Check(lobby.ShouldPace(19200, pose), "stationary world permits pacing");
+Check(!lobby.ShouldPace(19300, pose + Vector4.UnitX), "moving resets pacing");
+Check(!lobby.ShouldPace(19400, pose + Vector4.UnitW), "turning resets pacing");
+Check(!lobby.ShouldPace(19500, null), "non-normal condition resets pacing");
+LobbyTick(19600, IdleScene.None);
+Check(!lobby.ShouldPace(19600, null), "no pacing during scene transitions");
 
 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 int seen = 0;
@@ -224,5 +313,6 @@ void ExpectRefusal(Action act, string scenario)
     try { act(); Check(false, scenario); }
     catch (InvalidOperationException) { Check(true, scenario); }
 }
+await SessionTests.Verify(Check);
 await DrawCheckTests.Verify(Check);
 Console.WriteLine($"{count} checks passed");

@@ -184,6 +184,39 @@ export function diff(old, value) {
     lines.push(t('castEvent') + value.player.cast.actionId)
   return lines
 }
+// Snapshots are detached JSON. Reuse equal rows within this timeline segment
+// only. Compare every field, including optional fields that disappeared.
+function sameValue(a, b) {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  if (Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  for (const key of keys) if (!sameValue(a[key], b[key])) return false
+  return true
+}
+
+function shareHistory(previous, current) {
+  const next = { ...current }
+  for (const key of ['nearby', 'addons', 'waypoints', 'party', 'dialogs', 'conditions']) {
+    const before = previous[key], after = current[key]
+    if (!before || !after || before === after) continue
+    let unchanged = before.length === after.length
+    const rows = after.map((row, i) => {
+      const old = before[i]
+      if ((key !== 'nearby' || old?.distance === row.distance) && sameValue(old, row)) return old
+      unchanged = false
+      // The player can move while an actor stays put.
+      if (key === 'nearby' && old && old.id === row.id && row.position && sameValue(old.position, row.position))
+        return { ...row, position: old.position }
+      return row
+    })
+    next[key] = unchanged ? before : rows
+  }
+  if (current.context && sameValue(previous.context, current.context)) next.context = previous.context
+  return next
+}
+
 export class Timeline {
   frames = []
   events = []
@@ -195,6 +228,7 @@ export class Timeline {
     if (prev && prev.s.frame === s.frame && prev.s.time === s.time) return
     const gap = !prev || ms < prev.ms || ms - prev.ms > 3500 || prev.s.frame > s.frame
     if (gap || prev.s.territoryId !== s.territoryId || prev.s.phase !== s.phase) this.segment++
+    else s = shareHistory(prev.s, s)
     const frame = { s, ms, segment: this.segment }
     this.frames.push(frame)
     if (this.frames.length > 600) this.frames.shift()

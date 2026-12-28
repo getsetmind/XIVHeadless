@@ -31,7 +31,7 @@ public sealed class Plugin : IDalamudPlugin
         this.chat = chat;
         this.log = log;
         var trial = new TrialDisplay(() => pi.UiBuilder.DeviceHandle, () => pi.UiBuilder.WindowHandlePtr);
-        render = new(client, condition, objects, log, trial);
+        render = new(client, condition, objects, gui, log, trial);
         sampler = new(client, condition, objects, targets, party, gui, data, pi,
             new ContextReader(inventory, fates, data), RenderController.KnownLayout);
         provider = pi.GetIpcProvider<object>("XIVHeadless.MCP.Snapshot");

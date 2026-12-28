@@ -6,7 +6,11 @@
 
 namespace xiv::surface {
 inline constexpr GUID id = {0x1cc2de82,0x11af,0x4c9d,{0x8a,0x6e,0x39,0x44,0xc5,0x02,0x0f,0xf4}};
+inline constexpr GUID idle_id = {0x085ee6f0,0x4389,0x4e1c,{0xb9,0xc2,0xd0,0x0b,0xb6,0x9d,0xf5,0x58}};
 inline constexpr unsigned version = 1;
+inline constexpr DWORD frame_interval(UINT64 now, UINT64 until, bool viewing, bool held) noexcept {
+    return !viewing && !held && until > now && until - now <= 1000 ? 100 : 16;
+}
 struct report {
     unsigned schema, requests, width, height, generation, output_is_null, live_game_windows, frame;
 };

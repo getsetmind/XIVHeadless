@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Reflection;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Plugin.Services;
@@ -8,8 +9,9 @@ namespace XIVHeadless;
 
 // Owned by the framework thread. Keep all access to native render state here.
 internal sealed class RenderController(IClientState client, ICondition condition, IObjectTable objects,
-    IPluginLog log, TrialDisplay trial)
+    IGameGui gui, IPluginLog log, TrialDisplay trial)
 {
+    private static readonly ConditionFlag[] Normal = [ConditionFlag.NormalConditions];
     private readonly PreviewDemand preview = new();
     private readonly RenderLease lease = new();
     private uint lastTerritory;
@@ -33,6 +35,13 @@ internal sealed class RenderController(IClientState client, ICondition condition
             !condition[ConditionFlag.OccupiedInEvent] && !condition[ConditionFlag.OccupiedInQuestEvent];
     }
 
+    private Vector4? IdlePose()
+    {
+        if (!condition[ConditionFlag.NormalConditions] || condition.AnyExcept(Normal) ||
+            objects.LocalPlayer is not { IsCasting: false, CurrentHp: > 0 } player) return null;
+        return new Vector4(player.Position, player.Rotation);
+    }
+
     public unsafe void Update()
     {
         try
@@ -41,11 +50,21 @@ internal sealed class RenderController(IClientState client, ICondition condition
             bool same = lastTerritory == client.TerritoryType;
             lastTerritory = client.TerritoryType;
             Manager* r = KnownLayout ? Manager.Instance() : null;
-            lease.Observe(now, same && CanPause(), (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
-            if (trial.Enabled && !trial.Observe(now, client.IsLoggedIn, lease.Remaining(now))) Restore();
-            if (r != null && trial.Enabled)
-                lease.UpdateIdle(now, same && !trial.Blanking && trial.Windowless && preview.CanSleep(now),
-                    (nint)r, r->Is3DRenderingDisabled, WriteFlag);
+            bool automatic = lease.Automatic && r != null && trial.Windowless && !trial.Blanking && preview.CanSleep(now);
+            var scene = IdleScene.None;
+            if (same && !blocked)
+            {
+                if (CanPause()) scene = IdleScene.World;
+                else if (automatic && !client.IsLoggedIn && !condition.Any())
+                    scene = Lobby.ReadIdleScene(gui);
+            }
+            lease.Observe(now, scene, (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
+            if (!trial.Enabled) return;
+            if (!trial.Observe(now, client.IsLoggedIn, lease.Remaining(now))) Restore();
+            if (r != null)
+                lease.UpdateIdle(now, automatic && trial.Windowless, (nint)r, r->Is3DRenderingDisabled, WriteFlag);
+            var pose = scene == IdleScene.World && lease.Idle ? IdlePose() : null;
+            trial.Pace(now, lease.ShouldPace(now, pose));
         }
         catch (Exception ex)
         {
@@ -67,6 +86,7 @@ internal sealed class RenderController(IClientState client, ICondition condition
 
     public unsafe void Restore()
     {
+        trial.Pace(Environment.TickCount64, false);
         if (trial.Blanking) trial.End();
         if (!lease.Owns) return;
         Manager* r = KnownLayout ? Manager.Instance() : null;
@@ -88,7 +108,11 @@ internal sealed class RenderController(IClientState client, ICondition condition
         if (RenderCommand.HoldOperation(command) != RenderCommand.HoldEnd && !CanPause()) return "3D pause requires idle gameplay";
         Manager* r = KnownLayout ? Manager.Instance() : null;
         var error = trial.Pause(command, lease, Environment.TickCount64, (nint)r, r != null && r->Is3DRenderingDisabled, WriteFlag);
-        if (error == null) lease.OverrideIdle();
+        if (error == null)
+        {
+            lease.OverrideIdle();
+            trial.Pace(Environment.TickCount64, false);
+        }
         return error;
     }
 

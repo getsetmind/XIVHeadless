@@ -8,6 +8,8 @@ XIVHeadless 可以在 Windows 上启动 FFXIV，全程无需创建游戏窗口�
 
 预览窗口只能查看画面，无法向游戏发送鼠标或键盘输入。要选择角色或移动，请使用开发版并单独配置 [DalamudMCP](docs/windowless.md#dalamudmcpに接続する)。
 
+关闭预览后，角色在正常状态下保持静止时，游戏每秒最多更新 10 次。移动角色或打开预览即可解除限制。将 `xh.cmd --pid 12345 off` 中的 12345 换成游戏进程的 PID 后运行，即可停用自动暂停，直到插件重新加载。
+
 ## 首次启动
 
 需要 Windows x64、PowerShell 7 和已更新到最新版本的 FFXIV。安装包不支持 Steam 账号。简体中文仅指界面语言。

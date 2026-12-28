@@ -1,0 +1,316 @@
+{
+  "date": "2026-12-28",
+  "base": "746f026",
+  "logicalProcessors": 24,
+  "live": {
+    "scene": "90002",
+    "surface": "WARP 1296x759",
+    "nativeIdlePacing": false,
+    "lobby": [
+      {
+        "scene": "90002",
+        "state": "idle3d",
+        "seconds": 29.98,
+        "cpuPercent": 3.692,
+        "framesPerSecond": 18.48,
+        "presents": 556,
+        "skippedPerPresent": 11,
+        "privateMiB": 4825.7,
+        "build": "new"
+      },
+      {
+        "scene": "90002",
+        "state": "normal",
+        "seconds": 29.952,
+        "cpuPercent": 4.591,
+        "framesPerSecond": 18.4,
+        "presents": 552,
+        "skippedPerPresent": 83,
+        "privateMiB": 4828.7,
+        "build": "old"
+      },
+      {
+        "scene": "90002",
+        "state": "normal",
+        "seconds": 30.004,
+        "cpuPercent": 4.157,
+        "framesPerSecond": 18.36,
+        "presents": 552,
+        "skippedPerPresent": 83,
+        "privateMiB": 4830.9,
+        "build": "old"
+      },
+      {
+        "scene": "90002",
+        "state": "idle3d",
+        "seconds": 30.001,
+        "cpuPercent": 3.746,
+        "framesPerSecond": 18.43,
+        "presents": 552,
+        "skippedPerPresent": 11,
+        "privateMiB": 4828,
+        "build": "new"
+      }
+    ],
+    "observer": [
+      {
+        "build": "old",
+        "stage": "idle",
+        "seconds": 8.04,
+        "cpuMs": 1359.4,
+        "readBytes": 93396,
+        "privateMiB": 32.72,
+        "samples": []
+      },
+      {
+        "build": "old",
+        "stage": "dualStream",
+        "seconds": 12.12,
+        "cpuMs": 625,
+        "readBytes": 140091,
+        "privateMiB": 33.88,
+        "samples": [
+          82,
+          82,
+          83,
+          83
+        ]
+      },
+      {
+        "build": "old",
+        "stage": "after",
+        "seconds": 8.03,
+        "cpuMs": 187.5,
+        "readBytes": 90904,
+        "privateMiB": 30.55,
+        "samples": []
+      },
+      {
+        "build": "new",
+        "stage": "idle",
+        "seconds": 8.03,
+        "cpuMs": 187.5,
+        "readBytes": 0,
+        "privateMiB": 23.61,
+        "samples": []
+      },
+      {
+        "build": "new",
+        "stage": "dualStream",
+        "seconds": 12.05,
+        "cpuMs": 312.5,
+        "readBytes": 135930,
+        "privateMiB": 30.83,
+        "samples": [
+          80,
+          81,
+          81,
+          82
+        ]
+      },
+      {
+        "build": "new",
+        "stage": "after",
+        "seconds": 8.03,
+        "cpuMs": 0,
+        "readBytes": 0,
+        "privateMiB": 30.61,
+        "samples": []
+      },
+      {
+        "build": "new",
+        "stage": "idle",
+        "seconds": 8.03,
+        "cpuMs": 140.6,
+        "readBytes": 0,
+        "privateMiB": 23.85,
+        "samples": []
+      },
+      {
+        "build": "new",
+        "stage": "dualStream",
+        "seconds": 12.01,
+        "cpuMs": 359.4,
+        "readBytes": 136755,
+        "privateMiB": 31.31,
+        "samples": [
+          81,
+          82,
+          82,
+          82
+        ]
+      },
+      {
+        "build": "new",
+        "stage": "after",
+        "seconds": 8.02,
+        "cpuMs": 0,
+        "readBytes": 0,
+        "privateMiB": 31.63,
+        "samples": []
+      },
+      {
+        "build": "old",
+        "stage": "idle",
+        "seconds": 8.03,
+        "cpuMs": 1281.2,
+        "readBytes": 93419,
+        "privateMiB": 34.23,
+        "samples": []
+      },
+      {
+        "build": "old",
+        "stage": "dualStream",
+        "seconds": 12,
+        "cpuMs": 515.6,
+        "readBytes": 139254,
+        "privateMiB": 33.02,
+        "samples": [
+          83,
+          83,
+          84,
+          84
+        ]
+      },
+      {
+        "build": "old",
+        "stage": "after",
+        "seconds": 8.03,
+        "cpuMs": 265.6,
+        "readBytes": 93402,
+        "privateMiB": 32,
+        "samples": []
+      }
+    ]
+  },
+  "fixture": {
+    "surface": "WARP 1280x720",
+    "fixedFivePresentsMs": [
+      156,
+      515,
+      141
+    ],
+    "switchableFivePresentsMs": [
+      140,
+      547,
+      157
+    ],
+    "switchableCommittedBytes": [
+      4096,
+      3690496,
+      3690496
+    ]
+  },
+  "synthetic": {
+    "history": [
+      {
+        "node": "v24.12.0",
+        "scene": "stationary",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 67.52,
+        "parseAndUpdateMsPerBatch": 0.617,
+        "build": "old"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "stationary",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 6.16,
+        "parseAndUpdateMsPerBatch": 0.883,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "stationary",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 6.16,
+        "parseAndUpdateMsPerBatch": 0.804,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "stationary",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 67.52,
+        "parseAndUpdateMsPerBatch": 0.635,
+        "build": "old"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "moving",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 67.52,
+        "parseAndUpdateMsPerBatch": 0.538,
+        "build": "old"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "moving",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 38.36,
+        "parseAndUpdateMsPerBatch": 0.672,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "moving",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 38.36,
+        "parseAndUpdateMsPerBatch": 0.601,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "moving",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 67.52,
+        "parseAndUpdateMsPerBatch": 0.49,
+        "build": "old"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "title",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 1.52,
+        "parseAndUpdateMsPerBatch": 0.02,
+        "build": "old"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "title",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 0.94,
+        "parseAndUpdateMsPerBatch": 0.021,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "title",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 0.94,
+        "parseAndUpdateMsPerBatch": 0.019,
+        "build": "new"
+      },
+      {
+        "node": "v24.12.0",
+        "scene": "title",
+        "clients": 4,
+        "framesEach": 600,
+        "retainedMiB": 1.52,
+        "parseAndUpdateMsPerBatch": 0.02,
+        "build": "old"
+      }
+    ]
+  }
+}

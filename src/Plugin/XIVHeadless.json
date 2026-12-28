@@ -7,5 +7,5 @@
   "LoadRequiredState": 1,
   "ApplicableVersion": "any",
   "Punchline": "Observe a local game session without reading pixels.",
-  "Description": "Framework-based world snapshots for the local observer. /xivheadless off restores a temporary 3D pause. No automatic mode changes on load."
+  "Description": "Reports game state to the local observer. In windowless sessions, idle scenes pause 3D and limit updates. Use /xivheadless off to disable automatic pauses until reload."
 }

@@ -19,9 +19,6 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
     private static readonly string[] DialogNames = ["Talk", "SelectString", "CutSceneSelectString",
         "SelectIconString", "SelectYesno", "Request", "ContentsFinderConfirm", "JournalResult", "Shop",
         "SelectOk", "Dialogue", "Error"];
-    private static readonly string[] LobbyNames = ["SelectYesno", "SelectOk", "Dialogue", "Error",
-        "NowLoading", "LobbyWKT", "_CharaSelectListMenu", "CharaSelect", "TitleDCWorldMap",
-        "TitleConnect", "MovieStaffList", "_TitleMenu", "Title"];
     private readonly ICallGateSubscriber<object> nav = pi.GetIpcSubscriber<object>("NavAdapter.MCP.Status");
     private readonly ICallGateSubscriber<List<Vector3>> route = pi.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints");
     private Actor[] nearby = [];
@@ -126,7 +123,7 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
 
         List<Dialog> dialogs = [];
         if (phase != "loading")
-            foreach (var name in phase == "title" ? LobbyNames : DialogNames)
+            foreach (var name in phase == "title" ? Lobby.Names : DialogNames)
             {
                 try
                 {
@@ -149,7 +146,7 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
                             catch (NotImplementedException) { }
                         }
                     }
-                    if (knownLayout && phase == "title" && name == "Dialogue" && IsDisconnected())
+                    if (knownLayout && phase == "title" && name == "Dialogue" && Lobby.IsDisconnected(gui))
                         lines.Add("90002");
                     dialogs.Add(new(name, lines.ToArray()));
                 }
@@ -171,21 +168,6 @@ internal sealed class Sampler(IClientState client, ICondition conditions, IObjec
             hero, target, flags, nearby, members, dialogs.ToArray(), navigation, graphics, missing.ToArray(),
             (long)Stopwatch.GetElapsedTime(started).TotalMicroseconds, lastNearby < 0 ? null : now - lastNearby, mapKey,
             waypoints, context, context == null ? null : now - lastContext, visibleAddons);
-    }
-
-    // Only return the known error code. Never forward arbitrary lobby text.
-    private unsafe bool IsDisconnected()
-    {
-        var unit = gui.GetAddonByName<FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase>("Dialogue", 1);
-        if (unit == null || !unit->IsVisible || !unit->IsReady) return false;
-        foreach (var entry in unit->UldManager.Nodes)
-        {
-            FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* node = entry;
-            if (node == null || !node->IsVisible()) continue;
-            var text = node->GetAsAtkTextNode();
-            if (text != null && text->NodeText.ToString().Trim() == "90002") return true;
-        }
-        return false;
     }
 
     // The general inventory carries only UI metadata. Text is restricted to DialogNames above.

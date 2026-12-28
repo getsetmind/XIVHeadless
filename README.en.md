@@ -8,6 +8,8 @@ To see the game, open `XIVHeadless Preview` from the Start menu. The preview upd
 
 The preview is read-only. It doesn’t forward mouse clicks or keystrokes. For character selection and movement, set up [DalamudMCP](docs/windowless.md#dalamudmcpに接続する) separately with the development build.
 
+With the preview closed, the game caps updates at 10 per second while your character is standing idle. Moving or opening the preview lifts the cap. Run `xh.cmd --pid 12345 off` with your game PID to disable automatic pauses until the plugin reloads.
+
 ## First launch
 
 You’ll need Windows x64, PowerShell 7 and an up-to-date copy of FFXIV. The packaged build doesn’t support Steam accounts.

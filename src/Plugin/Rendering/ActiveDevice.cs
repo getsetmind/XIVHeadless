@@ -24,6 +24,7 @@ internal static unsafe class ActiveDevice
 {
     private static readonly Guid BackendId = new("c40088c1-f043-41f2-bf99-fde6a30040cc");
     private static readonly Guid DeadlineId = new("68ad42b8-783b-4943-8f5a-7b72d1d44831");
+    private static readonly Guid IdleId = new("085ee6f0-4389-4e1c-b9c2-d00bb69df558");
     private static readonly Guid StatsId = new("d464fbbc-5ab0-4525-afa0-5890079050d2");
     private static readonly Guid SurfaceId = new("1cc2de82-11af-4c9d-8a6e-3944c5020ff4");
 
@@ -76,6 +77,21 @@ internal static unsafe class ActiveDevice
             var report = mode is Backend.Switch or Backend.Warp ? ReadField<FrameReport>(d, StatsId) : null;
             var surface = mode == Backend.Warp ? ReadField<SurfaceReport>(d, SurfaceId) : null;
             return new(adapter, mode, report, surface);
+        }
+        finally { d->Release(); }
+    }
+
+    // Older renderers do not advertise this deadline. Leave them alone.
+    internal static bool PaceIdle(nint ptr, bool idle)
+    {
+        ID3D11Device* d = Acquire(ptr);
+        if (d == null) return false;
+        try
+        {
+            if (ReadField<Backend>(d, BackendId) != Backend.Warp || ReadField<ulong>(d, IdleId) == null) return false;
+            var key = IdleId;
+            ulong until = idle ? Win32.GetTickCount64() + 1000 : 0;
+            return d->SetPrivateData(&key, sizeof(ulong), &until).SUCCEEDED;
         }
         finally { d->Release(); }
     }

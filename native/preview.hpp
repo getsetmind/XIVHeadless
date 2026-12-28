@@ -8,13 +8,27 @@ struct preview {
     HANDLE file = nullptr;
     BYTE *data = nullptr;
     unsigned phase = 0;
+    DWORD committed = 0;
+
+    // The fixed-size address range preserves the viewer protocol. Only the
+    // heartbeat and the largest frame published so far need backing pages.
+    bool ensure(DWORD bytes) noexcept {
+        if (bytes <= committed) return true;
+        if (bytes > capacity || !VirtualAlloc(data,bytes,MEM_COMMIT,PAGE_READWRITE)) return false;
+        committed = bytes;
+        return true;
+    }
     preview() {
         wchar_t name[80]{};
         swprintf_s(name,L"Local\\XIVHeadless-Preview-%lu",GetCurrentProcessId());
-        file = CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,capacity,name);
+        file = CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE | SEC_RESERVE,0,capacity,name);
         if (!file) return;
         if (GetLastError()!=ERROR_ALREADY_EXISTS)
             data = static_cast<BYTE *>(MapViewOfFile(file,FILE_MAP_ALL_ACCESS,0,0,capacity));
+        if (data && !ensure(64)) {
+            UnmapViewOfFile(data);
+            data = nullptr;
+        }
     }
     ~preview() { if (data) UnmapViewOfFile(data); if (file) CloseHandle(file); }
 
@@ -35,6 +49,7 @@ struct preview {
         const bool rgba = desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         if ((!rgba && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB) ||
             desc.Width > 3840 || desc.Height > 2160 || desc.SampleDesc.Count != 1) return;
+        if (!ensure(64 + desc.Width * desc.Height * 4)) return;
         com_ptr<ID3D11Device> dev;
         target->GetDevice(&dev);
         desc.Usage = D3D11_USAGE_STAGING;
@@ -71,18 +86,20 @@ struct preview {
         InterlockedIncrement(header+2);
         ctx->Unmap(copy,0);
     }
-    void advance(IDXGISwapChain *chain, frame_gate &gate, bool held, ID3D11Texture2D *&copy) {
+    // True for the entire viewing session, including the four skipped frames.
+    bool advance(IDXGISwapChain *chain, frame_gate &gate, bool held, ID3D11Texture2D *&copy) {
         const auto now = GetTickCount64();
         const auto until = data ? static_cast<UINT64>(InterlockedCompareExchange64(reinterpret_cast<LONG64 *>(data),0,0)) : 0;
         if (held || until <= now || until-now > 2500) {
             release(copy);
             phase = 0;
             gate.suppress = true;
-            return;
+            return false;
         }
         if (!gate.suppress) publish(chain, copy);
         gate.suppress = phase != 0;
         phase = (phase+1)%5;
+        return true;
     }
 };
 }

@@ -5,6 +5,7 @@ param([ValidateRange(8,120)][int]$Seconds=16,
       [string]$Trial="$env:LOCALAPPDATA\XIVHeadless\Windowless",
       [ValidateRange(1024,65535)][int]$Port=17351)
 $ErrorActionPreference='Stop'
+if (!('XIVHeadless.PreviewClock' -as [type])) { Add-Type -Path "$PSScriptRoot/../src/Shared/PreviewClock.cs" }
 $games=@(Get-Process ffxiv_dx11 | Where-Object Path -eq "$Trial\Client\game\ffxiv_dx11.exe")
 if ($games.Count -ne 1) {throw 'Expected one isolated client'}
 $game=$games[0]
@@ -35,7 +36,7 @@ function Measure-Scene([bool]$show) {
         $private=@()
         $near=@()
         do {
-            if ($show) { $view.Write(0,[long]([Environment]::TickCount64+2000)) }
+            if ($show) { $view.Write(0,[XIVHeadless.PreviewClock]::Deadline()) }
             $b=Read-IdleScene
             if (!$a -and $time.Elapsed.TotalSeconds -ge 4) {
                 $gpu=Start-ThreadJob -ArgumentList $game.Id,($Seconds-2) -ScriptBlock {
@@ -105,8 +106,8 @@ if (!$created) {$lock.Dispose();throw 'Close the viewer first'}
 $map=$view=$null
 try {
     $map=[IO.MemoryMappedFiles.MemoryMappedFile]::OpenExisting("Local\XIVHeadless-Preview-$($game.Id)")
-    $view=$map.CreateViewAccessor()
-    if ($view.ReadInt64(0) -gt [Environment]::TickCount64) {throw 'Preview already active'}
+    $view=$map.CreateViewAccessor(0,64)
+    if ([XIVHeadless.PreviewClock]::Active($view.ReadInt64(0))) {throw 'Preview already active'}
     foreach ($show in $false,$true,$true,$false) {Measure-Scene $show}
 } finally {
     if ($view) {$view.Dispose()}

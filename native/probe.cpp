@@ -198,6 +198,30 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
             return stats;
         };
         for (int i=0;i<10;i++) if (tick().forwarded_draws) throw std::runtime_error("initial draws");
+        static_assert(xiv::surface::frame_interval(100,1100,false,false) == 100);
+        static_assert(xiv::surface::frame_interval(100,1101,false,false) == 16);
+        static_assert(xiv::surface::frame_interval(100,100,false,false) == 16);
+        static_assert(xiv::surface::frame_interval(100,700,true,false) == 16);
+        static_assert(xiv::surface::frame_interval(100,700,false,true) == 16);
+        UINT64 idle = 0;
+        UINT idle_bytes = sizeof(idle);
+        check(dev->GetPrivateData(xiv::surface::idle_id,&idle_bytes,&idle),"idle support");
+        if (idle_bytes != sizeof(idle) || idle) throw std::runtime_error("unexpected initial pacing");
+        auto set_idle = [&](UINT64 until) {
+            check(dev->SetPrivateData(xiv::surface::idle_id,sizeof(until),&until),"pace request");
+        };
+        auto measure = [&] {
+            const auto start = GetTickCount64();
+            for (int i=0;i<5;i++) tick();
+            return GetTickCount64()-start;
+        };
+        const auto before = measure();
+        set_idle(GetTickCount64()+1000);
+        const auto paced = measure();
+        set_idle(0);
+        const auto after = measure();
+        std::printf("Five frames: normal %llu ms, idle %llu ms, released %llu ms\n",before,paced,after);
+        if (paced < 450 || paced <= before || paced <= after) throw std::runtime_error("idle pacing");
         wchar_t name[80]{};
         swprintf_s(name,L"Local\\XIVHeadless-Preview-%lu",GetCurrentProcessId());
         HANDLE map = OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name);
@@ -209,14 +233,32 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         if (!map) throw std::runtime_error("preview map missing");
         auto data=static_cast<LONG *>(MapViewOfFile(map,FILE_MAP_ALL_ACCESS,0,0,0));
         if (!data) throw std::runtime_error("map view");
+        SYSTEM_INFO sys{};
+        GetSystemInfo(&sys);
+        auto check_commit = [&](SIZE_T bytes) {
+            MEMORY_BASIC_INFORMATION info{};
+            const SIZE_T page = sys.dwPageSize;
+            const SIZE_T expected = ((bytes + page - 1) / page) * page;
+            if (!VirtualQuery(data,&info,sizeof(info)) || info.State != MEM_COMMIT || info.RegionSize != expected)
+                throw std::runtime_error("unexpected preview commit");
+            std::printf("Preview committed: %zu bytes\n",info.RegionSize);
+        };
+        check_commit(64);
         for (int round=0;round<2;round++) {
             auto expected=tick().forwarded_draws;
+            set_idle(GetTickCount64()+1000);
             InterlockedExchange64(reinterpret_cast<LONG64 *>(data),GetTickCount64()+2000);
             tick();
+            const auto viewing = GetTickCount64();
             for (int i=0;i<20;i++) {
                 if (i%5==0) expected++;
                 if (tick().forwarded_draws!=expected) throw std::runtime_error("wrong cadence");
             }
+            const auto elapsed = GetTickCount64()-viewing;
+            std::printf("20 preview frames with idle request: %llu ms\n",elapsed);
+            if (elapsed >= 1000) throw std::runtime_error("viewer did not override pacing");
+            set_idle(0);
+            check_commit(64 + 4 * desc.Width * desc.Height);
             if (data[5]!=round+1) throw std::runtime_error("expected one staging allocation per preview");
             if (data[2]!=8*(round+1) || UINT(data[3])!=desc.Width || UINT(data[4])!=desc.Height ||
                 (data[16+8*desc.Width+8]&0xffffff)!=255)
