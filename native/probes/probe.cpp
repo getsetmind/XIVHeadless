@@ -83,7 +83,7 @@ bool sync_d3d(ID3D11Device* dev, ID3D11DeviceContext* ctx) {
 #include "test-gate.inl"
 
 int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool requestedAdapter, bool combined, bool game,
-        xiv::backend backend, bool surface) {
+        xiv::backend backend, bool surface, bool watch) {
     auto type = installed ? D3D_DRIVER_TYPE_HARDWARE : nullDriver ? D3D_DRIVER_TYPE_NULL : D3D_DRIVER_TYPE_WARP;
     std::printf("%s %s\n",nullDriver ? "NULL" : installed ? "HARDWARE" : "WARP",!withWindow ? "offscreen" : flip ? "flip" : "discard");
     ComPtr<ID3D11Device> dev;
@@ -156,9 +156,25 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         if (surface) {
             DXGI_SWAP_CHAIN_DESC read{};
             check(swap->GetDesc(&read),"Windowless GetDesc");
-            if (read.OutputWindow || read.SwapEffect!=DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL)
+            const bool texture = backend == xiv::backend::texture;
+            if (read.OutputWindow || !read.Windowed || read.SwapEffect !=
+                (texture ? DXGI_SWAP_EFFECT_DISCARD : DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL))
                 throw std::runtime_error("Swap chain unexpectedly targets a window");
-            std::puts("  Composition OutputWindow=NULL");
+            if (texture) {
+                ComPtr<IDXGISwapChain1> chain;
+                check(swap.As(&chain), "texture interface");
+                HWND hwnd = xiv::surface::token();
+                DXGI_SWAP_CHAIN_DESC1 actual{};
+                check(chain->GetDesc1(&actual), "texture description");
+                if (SUCCEEDED(chain->GetHwnd(&hwnd)) || hwnd || actual.BufferCount != 1 ||
+                    actual.Width != sd.BufferDesc.Width || actual.Height != sd.BufferDesc.Height)
+                    throw std::runtime_error("invalid texture surface");
+                ComPtr<IDXGIOutput> output;
+                check(chain->GetContainingOutput(&output), "display metadata");
+                if (SUCCEEDED(chain->SetFullscreenState(TRUE, nullptr)))
+                    throw std::runtime_error("texture chain accepted fullscreen");
+            }
+            std::printf("  %s OutputWindow=NULL\n",texture ? "Texture" : "Composition");
             check(swap->ResizeTarget(&sd.BufferDesc),"ResizeTarget");
         }
         if (game) check(swap->SetFullscreenState(FALSE,nullptr),"Windowed mode");
@@ -184,6 +200,35 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
     ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     D3D11_VIEWPORT vp{0,0,float(sizePx),float(sizePx),0,1};
     ctx->RSSetViewports(1,&vp);
+    auto check_resize = [&] {
+        view.Reset();
+        target.Reset();
+        ctx->ClearState();
+        if (backend == xiv::backend::texture &&
+            SUCCEEDED(swap->ResizeBuffers(2,UINT_MAX,128,DXGI_FORMAT_UNKNOWN,0)))
+            throw std::runtime_error("invalid resize accepted");
+        check(swap->ResizeBuffers(2,128,128,DXGI_FORMAT_UNKNOWN,sd.Flags),"ResizeBuffers");
+        if (!surface) return;
+        check(swap->GetBuffer(0,IID_PPV_ARGS(&target)), "resized target");
+        D3D11_TEXTURE2D_DESC resized{};
+        target->GetDesc(&resized);
+        if (resized.Width!=128 || resized.Height!=128 || resized.Format!=sd.BufferDesc.Format)
+            throw std::runtime_error("back buffer size or format");
+        target.Reset();
+        for (UINT i=0;i<16;++i) check(swap->Present(0,0),"Resized Present");
+        xiv::surface::report r{};
+        UINT count = sizeof(r);
+        check(dev->GetPrivateData(xiv::surface::id,&count,&r),"Surface report");
+        const UINT expected = backend == xiv::backend::texture ? 2 : 1;
+        const UINT minimum = xiv::surface::selected()==xiv::surface::policy::legacy ? 120 : 30;
+        if (count!=sizeof(r) || r.schema!=expected || r.output_is_null!=1 || r.requests!=1 ||
+            r.live_game_windows || r.generation<2 || r.width!=128 || r.height!=128 ||
+            r.frame < minimum || Window::created || IsWindow(win->handle))
+            throw std::runtime_error("Surface validation failed");
+        std::printf("  Surface: schema=%u windows=%u frames=%u size=%ux%u generation=%u\n",
+            r.schema,r.live_game_windows,r.frame,r.width,r.height,r.generation);
+        std::printf("  WineMetal loaded: %d\n",GetModuleHandleW(L"winemetal.dll") != nullptr);
+    };
     if (surface && xiv::surface::selected()!=xiv::surface::policy::legacy) {
         auto tick = [&] {
             ctx->OMSetRenderTargets(1,view.GetAddressOf(),nullptr);
@@ -198,6 +243,26 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
             return stats;
         };
         for (int i=0;i<10;i++) if (tick().forwarded_draws) throw std::runtime_error("initial draws");
+        if (watch) {
+            if (xiv::surface::selected()!=xiv::surface::policy::switchable)
+                throw std::runtime_error("watch requires switchable mode");
+            const auto until = GetTickCount64()+15000;
+            std::printf("Waiting for session probe PID=%lu\n",GetCurrentProcessId());
+            std::fflush(stdout);
+            while (GetTickCount64()<until) {
+                const auto before = tick();
+                if (!before.forwarded_draws) continue;
+                for (int i=0;i<20;i++) tick();
+                const auto stopped = tick();
+                for (int i=0;i<15;i++)
+                    if (tick().forwarded_draws != stopped.forwarded_draws)
+                        throw std::runtime_error("viewer failed to stop");
+                check_resize();
+                std::puts("Session probe released preview");
+                return 0;
+            }
+            throw std::runtime_error("session probe did not request a frame");
+        }
         static_assert(xiv::surface::frame_interval(100,1100,false,false) == 100);
         static_assert(xiv::surface::frame_interval(100,1101,false,false) == 16);
         static_assert(xiv::surface::frame_interval(100,100,false,false) == 16);
@@ -227,6 +292,7 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         HANDLE map = OpenFileMappingW(FILE_MAP_ALL_ACCESS,FALSE,name);
         if (xiv::surface::selected()==xiv::surface::policy::fixed) {
             if (map) throw std::runtime_error("unexpected preview");
+            check_resize();
             std::puts("Fixed: 0/10 draws, no preview");
             return 0;
         }
@@ -269,6 +335,7 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         }
         UnmapViewOfFile(data);
         CloseHandle(map);
+        check_resize();
         std::puts("Switchable: 4/20 draws twice, blue pixel, staging reuse, close + expiration passed");
         return 0;
     }
@@ -296,7 +363,7 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
         HRESULT display = swap->GetContainingOutput(&output);
         std::printf("  Output: %08lx\n", static_cast<unsigned long>(display));
         check(display,"GetContainingOutput");
-        if (backend == xiv::backend::hardware || backend == xiv::backend::warp)
+        if (backend == xiv::backend::hardware || backend == xiv::backend::warp || backend == xiv::backend::texture)
             check_gate(dev.Get(),ctx.Get(),swap.Get(),staging.Get());
         for (auto kind : {D3D11_QUERY_TIMESTAMP_DISJOINT,D3D11_QUERY_TIMESTAMP,D3D11_QUERY_OCCLUSION}) {
             D3D11_QUERY_DESC qd{kind,0};
@@ -323,37 +390,24 @@ int run(bool nullDriver, bool withWindow, bool flip, bool installed, bool reques
     auto matches = samples == std::array<UINT32,3>{0xff0000ff,0xff00ff00,0xffff0000};
     std::printf("  RGB sequence: %s\n",matches?"yes":"no");
     if (swap) {
-        view.Reset();
-        target.Reset();
-        ctx->ClearState();
-        check(swap->ResizeBuffers(2,128,128,DXGI_FORMAT_UNKNOWN,sd.Flags),"ResizeBuffers");
-        if (surface) {
-            for (UINT i=0;i<16;++i) check(swap->Present(0,0),"Resized Present");
-            xiv::surface::report r{};
-            UINT count = sizeof(r);
-            check(dev->GetPrivateData(xiv::surface::id,&count,&r),"Surface report");
-            if (count!=sizeof(r) || r.schema!=1 || !r.output_is_null || r.requests!=1 ||
-                r.live_game_windows || r.generation<2 || r.width!=128 || r.height!=128 ||
-                r.frame < 120 || Window::created || IsWindow(win->handle))
-                throw std::runtime_error("Surface validation failed");
-            std::printf("  Surface: windows=%u frames=%u size=%ux%u generation=%u\n",
-                r.live_game_windows,r.frame,r.width,r.height,r.generation);
-        }
+        check_resize();
         swap.Reset();
     }
     if (!ready && (installed || !nullDriver)) return 3;
     return matches == nullDriver || (nullDriver && (info.VendorId != 0 || info.DeviceId != 0)) ? 1 : 0;
 }
 int main(int argc,char** argv) {
-    if(argc!=3) { std::puts("probe.exe null|warp|installed|default|switch|software offscreen|discard|flip|adapter|combined|game"); return 64; }
+    if(argc!=3) { std::puts("probe.exe null|warp|installed|default|switch|software|texture offscreen|discard|flip|adapter|combined|game|surface"); return 64; }
     std::string driver(argv[1]),mode(argv[2]);
     const auto backend = driver=="installed" ? xiv::backend::null_device :
-        driver=="switch" ? xiv::backend::hardware : driver=="software" ? xiv::backend::warp : xiv::backend::none;
+        driver=="switch" ? xiv::backend::hardware : driver=="software" ? xiv::backend::warp :
+        driver=="texture" ? xiv::backend::texture : xiv::backend::none;
     bool installed = backend != xiv::backend::none || driver=="default";
-    const bool surface = mode=="surface" && driver=="software";
+    const bool watch = mode=="watch" && driver=="texture";
+    const bool surface = watch || (mode=="surface" && (driver=="software" || driver=="texture"));
     bool explicitAdapter = mode=="adapter" || mode=="combined" || mode=="game" || surface;
     if ((!installed && driver!="null" && driver!="warp") ||
         (!(installed && explicitAdapter) && mode!="offscreen" && mode!="discard" && mode!="flip")) return 64;
-    try { return run(driver=="null" || driver=="installed",mode!="offscreen",mode=="flip",installed,explicitAdapter,mode=="combined",mode=="game" || surface,backend,surface); }
+    try { return run(driver=="null" || driver=="installed",mode!="offscreen",mode=="flip",installed,explicitAdapter,mode=="combined",mode=="game" || surface,backend,surface,watch); }
     catch(const std::exception& e) { std::puts(e.what()); return 2; }
 }

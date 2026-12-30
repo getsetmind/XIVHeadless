@@ -1,7 +1,9 @@
 <Solution>
+  <Project Path="src/Compact/Compact.csproj" />
   <Project Path="src/Preview/Preview.csproj" />
   <Project Path="src/Plugin/XIVHeadless.csproj" />
   <Project Path="src/Observer/Observer.csproj" />
   <Project Path="tests/Tests.csproj" />
+  <Project Path="tests/CompactCheck/CompactCheck.csproj" />
   <Project Path="tests/Graphics/Graphics.csproj" />
 </Solution>

@@ -21,7 +21,7 @@ function Add-SurfaceChanges([string]$File, [hashtable]$Changes) {
             }
         }
         'dxgi.cpp' {
-            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"'
+            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"' + $newline + '#include "d3d11/texture-chain.hpp"'
             $key = 'DXGI_SWAP_CHAIN_DESC desc = *pDesc;'
             $Changes[$key] = '#include "d3d11/surface-create.inl"' + $indent + $key
         }
@@ -42,14 +42,15 @@ function Add-SurfaceChanges([string]$File, [hashtable]$Changes) {
             $Changes[$key] = $key + $indent + 'bool _xiv_composition = false;' + $indent + 'ULONGLONG _xiv_last_frame = 0;' + $indent + 'struct ID3D11Texture2D *_xiv_readback = nullptr;'
         }
         'dxgi_swapchain.cpp' {
-            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface.hpp"' + $newline + '#include "d3d11/preview.hpp"'
+            $Changes['#include "dxgi_swapchain.hpp"'] = '#include "dxgi_swapchain.hpp"' + $newline + '#include "d3d11/surface-publisher.hpp"' + $newline + '#include "d3d11/preview.hpp"'
             $key = '// Also skip when the same frame is presented multiple times'
             $Changes[$key] = $Changes[$key].Replace('if (device->_xiv_null', '#include "d3d11/surface-present.inl"' + $indent + 'if (device->_xiv_null')
             $bodies = @{
                 'void DXGISwapChain::on_init(bool resize)' = @'
 if (!resize && xiv::surface::enabled()) {
         UINT tag = 0, bytes = sizeof(tag);
-        _xiv_composition = SUCCEEDED(_orig->GetPrivateData(xiv::surface::id, &bytes, &tag)) && tag == xiv::surface::version;
+        _xiv_composition = SUCCEEDED(_orig->GetPrivateData(xiv::surface::id, &bytes, &tag)) &&
+            bytes == sizeof(tag) && tag == xiv::surface::version();
     }
     if (_xiv_composition) { _is_initialized = true; return; }
 '@

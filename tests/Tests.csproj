@@ -4,7 +4,12 @@
     <DalamudDir Condition="'$(DALAMUD_HOME)'!=''">$(DALAMUD_HOME)</DalamudDir>
     <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
     <DefineConstants Condition="Exists('$(DalamudDir)/Lumina.dll')">$(DefineConstants);TEST_DIALOG_TEXT</DefineConstants>
+    <DefineConstants Condition="Exists('$(DalamudDir)/Dalamud.dll')">$(DefineConstants);TEST_CONDITIONS</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="Exists('$(DalamudDir)/Dalamud.dll')">
+    <Compile Include="../src/Shared/IdleConditions.cs" Link="IdleConditions.cs" />
+    <Reference Include="Dalamud" HintPath="$(DalamudDir)/Dalamud.dll" />
+  </ItemGroup>
   <ItemGroup Condition="Exists('$(DalamudDir)/Lumina.dll')">
     <Compile Include="../src/Plugin/Observation/DialogText.cs" Link="DialogText.cs" />
     <Reference Include="Lumina" HintPath="$(DalamudDir)/Lumina.dll" />
@@ -17,6 +22,9 @@
     <Compile Include="../src/Observer/DrawCheck.cs" Link="DrawCheck.cs" />
     <Compile Include="../src/Observer/SurfaceCheck.cs" Link="SurfaceCheck.cs" />
     <Compile Remove="Graphics/**/*.cs" />
+    <Compile Remove="CompactCheck/**/*.cs" />
+    <Compile Remove="Installer/Queue/**/*.cs" />
+    <ProjectReference Include="../src/Compact/Compact.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../src/Protocol/*.cs" Link="Protocol/%(Filename)%(Extension)" />

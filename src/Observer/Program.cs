@@ -26,37 +26,34 @@ try
         """);
         return 0;
     }
-    if (args is ["serve-all"] or ["serve-all", _])
+    int? selected = null;
+    if (args[0] == "--pid")
     {
-        int listen = args.Length == 1 ? 17351 : int.Parse(args[1]);
-        if (listen is < 1024 or > 65535) throw new ArgumentException("Invalid port");
-        await Dashboard.Serve(0, listen, stop.Token);
-        return 0;
-    }
-    bool explicitSession = args is ["--pid", _, ..];
-    int pid;
-    if (args is ["--pid", var p, ..] && int.TryParse(p, out pid) && pid > 0)
+        if (args.Length < 3 || !int.TryParse(args[1], out int id) || id <= 0)
+            throw new ArgumentException("Expected --pid PID followed by a command.");
+        selected = id;
         args = args[2..];
-    else
-    {
-        var games = Process.GetProcessesByName("ffxiv_dx11");
-        if (games.Length != 1) throw new ArgumentException("Select one FFXIV session with --pid PID.");
-        pid = games[0].Id;
-        games[0].Dispose();
     }
-    if (args is ["serve" or "check"] or ["serve" or "check", _])
+    if (args is ["serve" or "serve-all" or "check", ..] && args.Length <= 2)
     {
-        int port = args.Length > 1 ? int.Parse(args[1]) : 17351;
+        int port = args.Length == 1 ? 17351 : int.Parse(args[1]);
         if (port is < 1024 or > 65535) throw new ArgumentException("Invalid port");
-        if (args[0] == "check") await Smoke.Run(pid, port, stop.Token);
-        else await Dashboard.Serve(pid, port, stop.Token);
+        if (args[0] == "serve-all" && selected.HasValue) throw new ArgumentException("Omit --pid for serve-all.");
+        int session = args[0] == "serve-all" ? 0 : selected ?? SingleGame();
+        if (args[0] == "check") await Smoke.Run(session, port, stop.Token);
+        else await Dashboard.Serve(session, port, stop.Token);
         return 0;
     }
+    if (args is ["verify-surface"])
+    {
+        if (selected == null) throw new ArgumentException("Select one trial with --pid PID.");
+        await SurfaceCheck.Run(selected.Value, stop.Token);
+        return 0;
+    }
+    int pid = selected ?? SingleGame();
     if (args is ["hold"] or ["hold", _])
     {
-        int? holdSeconds = args.Length == 1 ? null : int.Parse(args[1]);
-        if (holdSeconds is <= 0) throw new ArgumentException("Duration must be positive");
-        await Hold.Run(pid, holdSeconds, stop.Token);
+        await Hold.Run(pid, Duration(args), stop.Token);
         return 0;
     }
     if (args is ["check-blank"])
@@ -64,19 +61,12 @@ try
         Console.WriteLine(await DrawCheck.Run(pid, stop.Token));
         return 0;
     }
-    if (args is ["verify-surface"])
-    {
-        if (!explicitSession) throw new ArgumentException("Select one trial with --pid PID.");
-        await SurfaceCheck.Run(pid, stop.Token);
-        return 0;
-    }
     if (args is ["verify-null"])
     {
         World? last = null;
         for (int i = 0; i < 20; i++)
         {
-            var result = await Wire.Query(pid, RenderCommand.Snapshot, stop.Token);
-            if (result is not { Ok: true, World: { } w }) throw new InvalidOperationException("Snapshot missing");
+            var w = await Wire.QueryWorld(pid, RenderCommand.Snapshot, stop.Token);
             if (!w.Graphics.NullRequested || !w.Graphics.NullVerified || w.Graphics.ActiveAdapter != "0000:0000")
                 throw new InvalidOperationException($"Active NULL device not verified. State {w.Graphics.State}, adapter {w.Graphics.ActiveAdapter ?? "unknown"}.");
             if (w.Phase != "world" || w.Player == null)
@@ -94,17 +84,15 @@ try
     bool watch = args is ["watch"] or ["watch", _];
     int command = watch ? RenderCommand.Snapshot : RenderCommand.Parse(args, allowVisible: true)
         ?? throw new ArgumentException("Invalid command or duration. See xh --help.");
-    double seconds = watch && args.Length > 1 ? int.Parse(args[1]) : double.PositiveInfinity;
-    if (seconds <= 0) throw new ArgumentException("Duration must be positive");
+    int? seconds = watch ? Duration(args) : null;
     var timer = Stopwatch.StartNew();
     do
     {
-        var result = await Wire.Query(pid, command, stop.Token);
-        if (!result.Ok || result.World == null) throw new InvalidOperationException(result.Error ?? "No data");
-        Console.WriteLine(JsonSerializer.Serialize(result.World, Protocol.Json));
+        var world = await Wire.QueryWorld(pid, command, stop.Token);
+        Console.WriteLine(JsonSerializer.Serialize(world, Protocol.Json));
         if (!watch) break;
         await Task.Delay(200, stop.Token);
-    } while (timer.Elapsed.TotalSeconds < seconds);
+    } while (seconds == null || timer.Elapsed.TotalSeconds < seconds);
     return 0;
 }
 catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
@@ -113,4 +101,22 @@ catch (Exception e)
     Console.Error.WriteLine(e is TimeoutException or OperationCanceledException ?
         "XIVHeadless did not answer. Check session PID and plugin state." : e.Message);
     return 1;
+}
+
+static int? Duration(string[] args)
+{
+    if (args.Length == 1) return null;
+    return int.TryParse(args[1], out var seconds) && seconds > 0 ? seconds
+        : throw new ArgumentException("Duration must be positive");
+}
+
+static int SingleGame()
+{
+    var games = Process.GetProcessesByName("ffxiv_dx11");
+    try
+    {
+        return games is [var game] ? game.Id
+            : throw new ArgumentException("Select one FFXIV session with --pid PID.");
+    }
+    finally { foreach (var game in games) game.Dispose(); }
 }

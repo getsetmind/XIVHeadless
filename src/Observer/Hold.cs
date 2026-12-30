@@ -9,8 +9,8 @@ internal static class Hold
     public static async Task Run(int pid, int? seconds, CancellationToken stop)
     {
         int owner = Random.Shared.Next(1, RenderCommand.OwnerMask + 1);
-        var baseline = await Wire.Query(pid, RenderCommand.Snapshot, stop);
-        if (baseline is not { Ok: true, World: { Phase: "world", Player: not null } initial } ||
+        var initial = await Wire.QueryWorld(pid, RenderCommand.Snapshot, stop);
+        if (initial is not { Phase: "world", Player: not null } ||
             initial.Graphics is not { Disabled3D: false, OwnsFlag: false, Draw: { Active: false } reference })
             throw new InvalidOperationException("Start a Switch or Warp trial and enter the world with drawing enabled.");
 
@@ -20,9 +20,8 @@ internal static class Hold
         bool active = false;
         try
         {
-            var result = await Wire.Query(pid, RenderCommand.HoldStart | owner, stop);
-            if (!result.Ok || result.World?.Graphics.OwnsFlag != true)
-                throw new InvalidOperationException(result.Error ?? "Hold rejected. Check the plugin version.");
+            var result = await Wire.QueryWorld(pid, RenderCommand.HoldStart | owner, stop);
+            if (!result.Graphics.OwnsFlag) throw new InvalidOperationException("Hold rejected. Check the plugin version.");
             Console.WriteLine("Waiting for draw counters. Press Ctrl+C to restore.");
             long nextRenew = clock.ElapsedMilliseconds + 2000;
             long startDeadline = clock.ElapsedMilliseconds + (reference.Backend == "warp" ? 6000 : 2000);
@@ -30,8 +29,7 @@ internal static class Hold
             {
                 await Task.Delay(250, stop);
                 bool renew = active && clock.ElapsedMilliseconds >= nextRenew;
-                var reply = await Wire.Query(pid, renew ? RenderCommand.HoldExtend | owner : RenderCommand.Snapshot, stop);
-                if (reply is not { Ok: true, World: { } current }) throw new InvalidOperationException(reply.Error ?? "No signal");
+                var current = await Wire.QueryWorld(pid, renew ? RenderCommand.HoldExtend | owner : RenderCommand.Snapshot, stop);
                 if (!current.Graphics.OwnsFlag || current.Graphics.State is not ("blank" or "pending"))
                 {
                     Console.WriteLine("Hold released.");

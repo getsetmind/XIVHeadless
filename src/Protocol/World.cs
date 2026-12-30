@@ -36,15 +36,31 @@ internal sealed record DrawStats(string Backend, bool Active, ulong Presents, ul
 internal readonly record struct SurfaceReport(uint Schema, uint Requests, uint Width, uint Height,
     uint Generation, uint OutputIsNull, uint LiveGameWindows, uint Frame)
 {
-    public bool Valid => Schema == 1 && Requests > 0 && Width > 0 && Height > 0 && Generation > 0 &&
+    public bool Valid => Schema is 1 or 2 && Requests > 0 && Width > 0 && Height > 0 && Generation > 0 &&
         OutputIsNull == 1 && LiveGameWindows == 0 && Frame > 0;
+
+    internal bool Matches(string? backend, string? adapter, ulong presents)
+    {
+        if (!Valid || presents < Frame || presents - Frame >= 15) return false;
+        return (Schema, backend) switch
+        {
+            (1, "warp") => adapter == "1414:008C",
+            (2, "texture") => HardwareAdapter(adapter),
+            _ => false
+        };
+    }
+
+    internal static bool HardwareAdapter(string? adapter) =>
+        adapter is { Length: 9 } && adapter[4] == ':' && adapter != "1414:008C" &&
+        ushort.TryParse(adapter.AsSpan(0, 4), System.Globalization.NumberStyles.AllowHexSpecifier, null, out var vendor) &&
+        vendor != 0 && ushort.TryParse(adapter.AsSpan(5), System.Globalization.NumberStyles.AllowHexSpecifier, null, out _);
 }
 internal sealed record Graphics(string State, bool? Disabled3D, bool OwnsFlag, long RemainingMs, string? Adapter,
     bool NullRequested = false, string? ActiveAdapter = null, bool HiddenByPlugin = false, bool NullVerified = false,
     DrawStats? Draw = null, SurfaceReport? Surface = null)
 {
-    public bool Windowless => Surface is { Valid: true } && !HiddenByPlugin && ActiveAdapter == "1414:008C" &&
-        Draw is { Backend: "warp" } d && d.Presents >= Surface.Value.Frame && d.Presents - Surface.Value.Frame < 15;
+    public bool Windowless => !HiddenByPlugin && Draw is { } draw &&
+        Surface is { } surface && surface.Matches(draw.Backend, ActiveAdapter, draw.Presents);
 }
 internal sealed record World(int Version, int Pid, long Frame, DateTimeOffset Time, string Phase,
     uint TerritoryId, string Territory, Hero? Player, Actor? Target, string[] Conditions,

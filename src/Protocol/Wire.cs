@@ -6,6 +6,13 @@ namespace XIVHeadless;
 
 internal static class Wire
 {
+    public static async Task<World> QueryWorld(int pid, int command, CancellationToken token)
+    {
+        var reply = await Query(pid, command, token).ConfigureAwait(false);
+        return reply is { Ok: true, World: { } world } ? world
+            : throw new InvalidOperationException(reply.Error ?? "No data");
+    }
+
     public static async Task<Reply> Query(int pid, int request, CancellationToken cancel)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -29,7 +36,8 @@ internal static class Wire
     }
 
     public static async Task Listen(int pid, Func<int, CancellationToken, Task<Reply>> read,
-        Action<Exception> report, CancellationToken stop)
+        Action<Exception> report, CancellationToken stop,
+        Func<CancellationToken, Task<WorldStatus>>? worldStatus = null)
     {
         long nextLog = 0;
         while (!stop.IsCancellationRequested)
@@ -45,19 +53,28 @@ internal static class Wire
                 byte[] header = new byte[4];
                 await server.ReadExactlyAsync(header, token).ConfigureAwait(false);
                 int command = BinaryPrimitives.ReadInt32LittleEndian(header);
-                Reply value = new(false, "invalid command", null);
-                if (RenderCommand.IsValid(command))
+                byte[] payload;
+                if (command == WorldStatus.Command && worldStatus != null)
                 {
-                    // Allow a software-rendered frame to complete after receiving a full request.
-                    timeout.CancelAfter(6000);
-                    value = await read(command, token).WaitAsync(token).ConfigureAwait(false);
+                    var status = await worldStatus(token).WaitAsync(token).ConfigureAwait(false);
+                    payload = status.Encode(pid);
                 }
-                byte[] json = JsonSerializer.SerializeToUtf8Bytes(value, Protocol.Json);
-                if (json.Length > Protocol.MaxBytes)
-                    json = JsonSerializer.SerializeToUtf8Bytes(new Reply(false, "reply too large", null), Protocol.Json);
-                BinaryPrimitives.WriteInt32LittleEndian(header, json.Length);
+                else
+                {
+                    Reply value = new(false, "invalid command", null);
+                    if (RenderCommand.IsValid(command))
+                    {
+                        // Allow a software-rendered frame to complete after receiving a full request.
+                        timeout.CancelAfter(6000);
+                        value = await read(command, token).WaitAsync(token).ConfigureAwait(false);
+                    }
+                    payload = JsonSerializer.SerializeToUtf8Bytes(value, Protocol.Json);
+                    if (payload.Length > Protocol.MaxBytes)
+                        payload = JsonSerializer.SerializeToUtf8Bytes(new Reply(false, "reply too large", null), Protocol.Json);
+                }
+                BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
                 await server.WriteAsync(header, token).ConfigureAwait(false);
-                await server.WriteAsync(json, token).ConfigureAwait(false);
+                await server.WriteAsync(payload, token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { }
             catch (EndOfStreamException) { }

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/PreviewClock.cs" Link="PreviewClock.cs" />
+    <Compile Include="../Shared/IdleConditions.cs" Link="IdleConditions.cs" />
     <Reference Include="Dalamud;FFXIVClientStructs;InteropGenerator.Runtime;Lumina;Lumina.Excel;TerraFX.Interop.Windows">
       <HintPath>$(DalamudDir)/%(Identity).dll</HintPath>
       <Private>false</Private>

@@ -3,18 +3,14 @@
 #pragma once
 #include <atomic>
 #include <cwchar>
+#include "surface-status.hpp"
 
 namespace xiv::surface {
 inline constexpr GUID id = {0x1cc2de82,0x11af,0x4c9d,{0x8a,0x6e,0x39,0x44,0xc5,0x02,0x0f,0xf4}};
 inline constexpr GUID idle_id = {0x085ee6f0,0x4389,0x4e1c,{0xb9,0xc2,0xd0,0x0b,0xb6,0x9d,0xf5,0x58}};
-inline constexpr unsigned version = 1;
 inline constexpr DWORD frame_interval(UINT64 now, UINT64 until, bool viewing, bool held) noexcept {
     return !viewing && !held && until > now && until - now <= 1000 ? 100 : 16;
 }
-struct report {
-    unsigned schema, requests, width, height, generation, output_is_null, live_game_windows, frame;
-};
-static_assert(sizeof(report) == 32);
 enum class policy { legacy, fixed, switchable };
 inline policy selected() noexcept {
     static const policy mode = [] {
@@ -25,19 +21,23 @@ inline policy selected() noexcept {
     }();
     return mode;
 }
-inline bool enabled() noexcept {
-    static const bool active = []() {
+inline unsigned version() noexcept {
+    static const unsigned schema = []() -> unsigned {
         wchar_t name[MAX_PATH]{}, opt[24]{}, driver[24]{};
-        if (GetEnvironmentVariableW(L"XIVHEADLESS_SURFACE",opt,24) != 11 || wcscmp(opt,L"composition") ||
-            GetEnvironmentVariableW(L"XIVHEADLESS_DRIVER",driver,24) != 4 || wcscmp(driver,L"warp"))
-            return false;
+        if (GetEnvironmentVariableW(L"XIVHEADLESS_SURFACE",opt,24) >= 24 ||
+            GetEnvironmentVariableW(L"XIVHEADLESS_DRIVER",driver,24) >= 24) return 0;
         const DWORD len = GetModuleFileNameW(nullptr,name,MAX_PATH);
-        if (!len || len >= MAX_PATH) return false;
+        if (!len || len >= MAX_PATH) return 0;
         const auto base = wcsrchr(name,L'\\');
-        return base && (!_wcsicmp(base+1,L"XIVHeadless.RenderTest.exe") || !_wcsicmp(base+1,L"ffxiv_dx11.exe"));
+        if (!base || (_wcsicmp(base+1,L"XIVHeadless.RenderTest.exe") &&
+                      _wcsicmp(base+1,L"ffxiv_dx11.exe"))) return 0;
+        if (!wcscmp(opt,L"composition") && !wcscmp(driver,L"warp")) return composition_version;
+        if (!wcscmp(opt,L"texture") && !wcscmp(driver,L"texture")) return texture_version;
+        return 0;
     }();
-    return active;
+    return schema;
 }
+inline bool enabled() noexcept { return version() != 0; }
 
 // Internal rendering token, never a USER object or borrowed HWND.
 // Passing this to IsWindow must always return FALSE.

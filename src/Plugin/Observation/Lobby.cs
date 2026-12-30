@@ -1,4 +1,6 @@
+using Dalamud.Game.NativeWrapper;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace XIVHeadless;
 
@@ -24,7 +26,7 @@ internal static class Lobby
                 case "_TitleMenu":
                     if (scene == IdleScene.None) scene = IdleScene.Title;
                     break;
-                case "Dialogue" when IsDisconnected(gui):
+                case "Dialogue" when IsDisconnected(addon):
                     scene = IdleScene.Disconnected;
                     break;
                 default: return IdleScene.None;
@@ -34,13 +36,13 @@ internal static class Lobby
     }
 
     // Only return the known error code. Never forward arbitrary lobby text.
-    internal static unsafe bool IsDisconnected(IGameGui gui)
+    internal static unsafe bool IsDisconnected(AtkUnitBasePtr dialogue)
     {
-        var unit = gui.GetAddonByName<FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase>("Dialogue", 1);
-        if (unit == null || !unit->IsVisible || !unit->IsReady) return false;
+        // Both callers have already checked the same visible, ready Dialogue.
+        var unit = (AtkUnitBase*)dialogue.Address;
         foreach (var entry in unit->UldManager.Nodes)
         {
-            FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode* node = entry;
+            AtkResNode* node = entry;
             if (node == null || !node->IsVisible()) continue;
             var text = node->GetAsAtkTextNode();
             if (text != null && text->NodeText.ToString().Trim() == "90002") return true;

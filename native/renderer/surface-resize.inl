@@ -9,6 +9,6 @@ if (_xiv_composition) {
         xiv::surface::height = h;
         ++xiv::surface::generation;
     }
-    reshade::log::message(reshade::log::level::info,"XIVHeadless: composition resize %ux%u status %08x.",w,h,static_cast<UINT>(result));
+    reshade::log::message(reshade::log::level::info,"XIVHeadless: surface resize %ux%u status %08x.",w,h,static_cast<UINT>(result));
     return result;
 }

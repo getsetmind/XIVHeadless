@@ -7,7 +7,7 @@ namespace xiv {
 inline constexpr GUID backend_id = {0xc40088c1,0xf043,0x41f2,{0xbf,0x99,0xfd,0xe6,0xa3,0x00,0x40,0xcc}};
 inline constexpr GUID deadline_id = {0x68ad42b8,0x783b,0x4943,{0x8f,0x5a,0x7b,0x72,0xd1,0xd4,0x48,0x31}};
 inline constexpr GUID stats_id = {0xd464fbbc,0x5ab0,0x4525,{0xaf,0xa0,0x58,0x90,0x07,0x90,0x50,0xd2}};
-enum class backend : UINT { none = 0, null_device = 1, hardware = 2, warp = 3 };
+enum class backend : UINT { none = 0, null_device = 1, hardware = 2, warp = 3, texture = 4 };
 enum class work { draw, dispatch, clear };
 
 struct stats {
@@ -19,6 +19,7 @@ struct frame_gate {
     bool enabled = false;
     std::atomic<bool> suppress{false};
     bool software = false;
+    bool texture = false;
     std::atomic<UINT64> frame{0}, until{0}, forwarded{0}, draws{0}, dispatches{0}, clears{0};
 
     bool skip(work kind) noexcept {

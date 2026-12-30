@@ -78,12 +78,21 @@ if (_direct3d_version == reshade::api::device_api::d3d11)
 '@
     'return _orig->GetContainingOutput(ppOutput);' = '#include "d3d11/null-output.inl"'
 }
-$includes = @('select-renderer.inl','null-query.inl','mark-device.inl','null-clock.inl','null-output.inl','frame-gate.hpp')
-if ($Windowless) { $includes += 'surface.hpp','surface-frontend.inl','surface-create.inl','surface-resize.inl','surface-present.inl','preview.hpp' }
+# ReShade consumes flat d3d11 includes. Keep the build inputs explicit so
+# neither the session executable nor test-only code can enter the renderer.
+$includes = @('renderer/select-renderer.inl','renderer/null-query.inl','renderer/mark-device.inl',
+    'renderer/null-clock.inl','renderer/null-output.inl','renderer/frame-gate.hpp')
+if ($Windowless) {
+    $includes += 'protocol/surface-status.hpp','protocol/preview-header.hpp',
+        'renderer/surface.hpp','renderer/surface-publisher.hpp','renderer/texture-chain.hpp',
+        'renderer/surface-frontend.inl','renderer/surface-create.inl','renderer/surface-resize.inl',
+        'renderer/surface-present.inl','renderer/preview.hpp'
+}
 foreach ($file in $includes) {
-    $target = "$dir/source/d3d11/$file"
-    if (!(Test-Path $target) -or (Get-FileHash $target).Hash -ne (Get-FileHash "$root/native/$file").Hash) {
-        Copy-Item "$root/native/$file" $target
+    $source = Join-Path "$root/native" $file
+    $target = Join-Path "$dir/source/d3d11" (Split-Path -Leaf $file)
+    if (!(Test-Path -LiteralPath $target) -or (Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $source).Hash) {
+        Copy-Item -LiteralPath $source -Destination $target
     }
 }
 $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'

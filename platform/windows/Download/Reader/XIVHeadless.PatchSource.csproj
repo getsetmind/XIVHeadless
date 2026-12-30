@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <License>GPL-3.0-only</License>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="XIVLauncher.Common" HintPath="$(LauncherDir)/XIVLauncher.Common.dll" />
+    <Reference Include="XIVHeadless.Compact" HintPath="$(CompactDll)" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>XIVHeadless.Compact</AssemblyName>
+    <RootNamespace>XIVHeadless.Compact</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="CompactCheck" />
+    <InternalsVisibleTo Include="XIVHeadless.PatchSource" />
+  </ItemGroup>
+</Project>

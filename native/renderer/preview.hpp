@@ -1,13 +1,16 @@
 #pragma once
 #include "d3d11_device.hpp"
+#include "preview-header.hpp"
 namespace xiv {
 // One producer. A reader advertises interest with a short renewable deadline.
 // Sequence is odd while publishing. The reader never locks the render thread.
 struct preview {
-    static constexpr DWORD capacity = 64 + 3840 * 2160 * 4;
+    static constexpr DWORD header_size = sizeof(preview_header);
+    static constexpr DWORD capacity = header_size + preview_header::max_width * preview_header::max_height * 4;
     HANDLE file = nullptr;
     BYTE *data = nullptr;
     unsigned phase = 0;
+    UINT published = 0;
     DWORD committed = 0;
 
     // The fixed-size address range preserves the viewer protocol. Only the
@@ -20,12 +23,12 @@ struct preview {
     }
     preview() {
         wchar_t name[80]{};
-        swprintf_s(name,L"Local\\XIVHeadless-Preview-%lu",GetCurrentProcessId());
+        preview_header::name(name,GetCurrentProcessId());
         file = CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE | SEC_RESERVE,0,capacity,name);
         if (!file) return;
         if (GetLastError()!=ERROR_ALREADY_EXISTS)
             data = static_cast<BYTE *>(MapViewOfFile(file,FILE_MAP_ALL_ACCESS,0,0,capacity));
-        if (data && !ensure(64)) {
+        if (data && !ensure(header_size)) {
             UnmapViewOfFile(data);
             data = nullptr;
         }
@@ -48,8 +51,9 @@ struct preview {
         target->GetDesc(&desc);
         const bool rgba = desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM || desc.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
         if ((!rgba && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM && desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB) ||
-            desc.Width > 3840 || desc.Height > 2160 || desc.SampleDesc.Count != 1) return;
-        if (!ensure(64 + desc.Width * desc.Height * 4)) return;
+            desc.Width > preview_header::max_width || desc.Height > preview_header::max_height || desc.SampleDesc.Count != 1) return;
+        if (!ensure(header_size + desc.Width * desc.Height * 4)) return;
+        auto header = reinterpret_cast<preview_header *>(data);
         com_ptr<ID3D11Device> dev;
         target->GetDevice(&dev);
         desc.Usage = D3D11_USAGE_STAGING;
@@ -63,33 +67,34 @@ struct preview {
         }
         if (!copy) {
             if (FAILED(dev->CreateTexture2D(&desc,nullptr,&copy))) return;
-            InterlockedIncrement(reinterpret_cast<LONG *>(data)+5);
+            InterlockedIncrement(&header->allocations);
         }
         com_ptr<ID3D11DeviceContext> ctx;
         dev->GetImmediateContext(&ctx);
         ctx->CopyResource(copy,target.get());
         D3D11_MAPPED_SUBRESOURCE pixels{};
         if (FAILED(ctx->Map(copy,0,D3D11_MAP_READ,0,&pixels))) return;
-        auto header = reinterpret_cast<LONG *>(data);
-        InterlockedIncrement(header+2);
-        header[3] = desc.Width;
-        header[4] = desc.Height;
+        InterlockedIncrement(&header->sequence);
+        header->width = desc.Width;
+        header->height = desc.Height;
         for (UINT y=0;y<desc.Height;++y) {
             auto src = reinterpret_cast<const UINT *>(static_cast<const BYTE *>(pixels.pData)+y*pixels.RowPitch);
-            auto dst = reinterpret_cast<UINT *>(data+64)+y*desc.Width;
+            auto dst = reinterpret_cast<UINT *>(data+header_size)+y*desc.Width;
             if (!rgba) memcpy(dst,src,desc.Width*4);
             else for (UINT x=0;x<desc.Width;++x) {
                 const UINT p = src[x];
                 dst[x] = (p & 0xff00ff00u) | ((p & 255u)<<16) | ((p>>16)&255u);
             }
         }
-        InterlockedIncrement(header+2);
+        InterlockedIncrement(&header->sequence);
+        ++published;
         ctx->Unmap(copy,0);
     }
     // True for the entire viewing session, including the four skipped frames.
     bool advance(IDXGISwapChain *chain, frame_gate &gate, bool held, ID3D11Texture2D *&copy) {
         const auto now = GetTickCount64();
-        const auto until = data ? static_cast<UINT64>(InterlockedCompareExchange64(reinterpret_cast<LONG64 *>(data),0,0)) : 0;
+        auto header = reinterpret_cast<preview_header *>(data);
+        const auto until = header ? static_cast<UINT64>(InterlockedCompareExchange64(&header->deadline,0,0)) : 0;
         if (held || until <= now || until-now > 2500) {
             release(copy);
             phase = 0;

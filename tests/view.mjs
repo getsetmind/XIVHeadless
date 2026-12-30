@@ -41,7 +41,16 @@ const snapshot = live
           distance: 5.4,
           kind: 'EventNpc',
         },
+        {
+          id: 'wolf',
+          name: 'Wolf',
+          position: { x: 4, y: 0, z: 3 },
+          distance: 5,
+          kind: 'BattleNpc',
+          hostile: true,
+        },
       ],
+      addons: [{ id: 13, name: 'SelectYesno', x: 2, y: 3, width: 50, height: 10, values: 2 }],
       party: [],
       dialogs: [],
     }
@@ -88,6 +97,24 @@ assert.equal($('territory').textContent, snapshot.territory)
 assert.equal($('list').querySelectorAll('button').length, snapshot.nearby.length)
 assert.equal($('list').querySelectorAll('b').length, 0)
 assert.match($('mapnote').textContent, /歩行面/)
+if (!live) {
+  $('enemy-tab').onclick()
+  await next()
+  assert.equal($('list').children.length, 1)
+  assert.match($('list').textContent, /Wolf/)
+  $('filter').value = 'EventNpc'
+  $('filter').oninput()
+  await next()
+  assert.equal($('list').children.length, 0)
+  assert.equal($('enemy-count').textContent, '1')
+  $('addon-tab').onclick()
+  await next()
+  assert.equal($('filter').value, '')
+  assert.match($('list').textContent, /SelectYesno/)
+  $('near-tab').onclick()
+  await next()
+  assert.equal($('list').children.length, 2)
+}
 for (const [value, title, condition] of [['en','Observer','Normal'], ['zh','监控','正常'], ['ja','観測','通常']]) {
   $('language').onchange({target:{value}})
   await next()

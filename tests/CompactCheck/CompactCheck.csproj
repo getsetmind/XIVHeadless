@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DalamudDir Condition="'$(DALAMUD_HOME)'!=''">$(DALAMUD_HOME)</DalamudDir>
+    <DalamudDir Condition="'$(DalamudDir)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Compact/Compact.csproj" />
+    <Reference Include="Lumina;Lumina.Excel;TerraFX.Interop.Windows" HintPath="$(DalamudDir)/%(Identity).dll" />
+  </ItemGroup>
+</Project>

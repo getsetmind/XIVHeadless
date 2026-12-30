@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="XIVLauncher.Common" HintPath="$(LauncherDir)/XIVLauncher.Common.dll" />
+  </ItemGroup>
+</Project>

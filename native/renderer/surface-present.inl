@@ -4,19 +4,27 @@ if (_xiv_composition) {
     const bool held = device->_xiv_gate.present(device);
     const auto mode = xiv::surface::selected();
     bool viewing = false;
+    UINT preview_images = 0;
     if (mode == xiv::surface::policy::switchable) {
         static xiv::preview output;
         viewing = output.advance(_orig, device->_xiv_gate, held, _xiv_readback);
+        preview_images = output.published;
     }
     const UINT n = ++xiv::surface::frames;
     if (n <= 3 || n % 15 == 0) {
         DXGI_SWAP_CHAIN_DESC desc{};
         const bool windowless = SUCCEEDED(_orig->GetDesc(&desc)) && !desc.OutputWindow;
         const auto count = xiv::surface::window_count();
-        const xiv::surface::report info{ xiv::surface::version, xiv::surface::requests.load(),
+        const xiv::surface::report info{ xiv::surface::version(), xiv::surface::requests.load(),
             desc.BufferDesc.Width, desc.BufferDesc.Height, xiv::surface::generation.load(),
             windowless ? 1u : 0u, count, n };
-        device->SetPrivateData(xiv::surface::id,sizeof(info),&info);
+        const auto saved = device->SetPrivateData(xiv::surface::id,sizeof(info),&info);
+        if (device->_xiv_gate.texture && SUCCEEDED(saved)) {
+            static xiv::surface::publisher status;
+            status.publish(info,preview_images,
+                device->_xiv_gate.forwarded.load(std::memory_order_relaxed),
+                device->_xiv_gate.draws.load(std::memory_order_relaxed));
+        }
     }
     // The game thread issues short idle leases. Keep the normal cap when
     // viewing or when the plugin is missing, stale or relinquishes ownership.

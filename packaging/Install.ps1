@@ -1,7 +1,12 @@
 #requires -Version 7
-param([switch]$TestOnly)
+param(
+    [switch]$TestOnly,
+    [string]$GameRoot,
+    [ValidateSet('Auto','Shared','Compact')][string]$DataMode = 'Auto'
+)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/App/tools/Language.ps1"
+. "$PSScriptRoot/App/build/InstallData.ps1"
 $root = Split-Path $PSScriptRoot
 $app = Join-Path $root 'App'
 $trial = Join-Path $root 'Windowless'
@@ -12,32 +17,32 @@ if (Get-Process ffxiv_dx11,XIVLauncher,xh,XIVHeadless.Preview -ErrorAction Silen
     Where-Object { $_.Path -and $_.Path.StartsWith("$root\",[StringComparison]::OrdinalIgnoreCase) }) {
     throw (Get-XhText 'インストール版のゲーム、ランチャー、地図、プレビューを終了してください。' "Close the installed game, launcher, observer and preview." "请关闭已安装的游戏、启动器、监控和预览程序。")
 }
-function Find-Game {
-    $pf = [Environment]::GetFolderPath('ProgramFilesX86')
-    $steam = Get-ItemPropertyValue 'HKCU:\Software\Valve\Steam' SteamPath -ErrorAction SilentlyContinue
-    $paths = @("$pf\SquareEnix\FINAL FANTASY XIV - A Realm Reborn",
-               "$pf\Steam\steamapps\common\FINAL FANTASY XIV Online")
-    if ($steam) { $paths += "$steam\steamapps\common\FINAL FANTASY XIV Online" }
-    foreach ($path in $paths) {
-        if ((Test-Path -LiteralPath "$path\game\ffxiv_dx11.exe") -and (Test-Path -LiteralPath "$path\boot")) {return $path}
-    }
-    if ($TestOnly) {throw 'No default game installation found.'}
-    Add-Type -AssemblyName System.Windows.Forms
-    $picker = [Windows.Forms.FolderBrowserDialog]::new()
-    $picker.Description = (Get-XhText 'FF14 のインストール先を選択してください（boot と game があるフォルダー）' "Choose the FFXIV folder containing boot and game." "请选择包含 boot 和 game 的游戏目录。")
-    $picker.UseDescriptionForTitle = $true
-    try {
-        if ($picker.ShowDialog() -ne 'OK') {throw (Get-XhText 'キャンセルしました。' "Canceled." "已取消。")}
-        $path = $picker.SelectedPath
-        if (Test-Path -LiteralPath "$path\ffxiv_dx11.exe") {return Split-Path $path}
-        return $path
-    } finally { $picker.Dispose() }
-}
-$fresh = !(Test-Path -LiteralPath $trial)
-if ($fresh) { $game = Find-Game; Write-Host "FF14  $game" }
-elseif (!(Test-Path -LiteralPath "$trial\trial.json")) {throw (Get-XhText "既存の設定を確認してください。 $trial" "Check the existing profile at $trial" "请检查现有配置 $trial")}
-# Prepare the launcher in staging. A failed download must not displace a working installation.
+$plan = Get-DataPlan $trial $GameRoot $DataMode $TestOnly
+if (!$plan) {exit 2}
+$compact = $plan.Mode -eq 'Compact'
+$pending = Join-Path $root 'compact-install.json'
 $stage = Join-Path $PSScriptRoot App
+if (!$plan.Existing -and $compact) {
+    . "$stage/tools/CompactAssets.ps1"
+    Assert-CompactLocation $trial
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($trial))
+    if ($drive.DriveFormat -ne 'NTFS') {
+        throw (Get-XhText '軽量版の保存先には NTFS が必要です。' 'Compact requires an NTFS destination.' '轻量版需要 NTFS 目标卷。')
+    }
+    Write-Host (Get-InstallSpace $drive)
+    if (!$plan.Source -or $plan.Download) {
+        . "$stage/build/Download.ps1"
+        if (!$plan.Source) {
+            $plan.Source = Select-DownloadLocation
+            if (!$plan.Source) {exit 2}
+            $plan.Download = $true
+        }
+        Save-CompactPlan $pending $plan
+        $reader = Initialize-Download -Stage $stage -Source $plan.Source -TestOnly:$TestOnly
+    }
+}
+Write-Host "FFXIV  $($plan.Mode)  $($plan.Source)"
+# Prepare the launcher in staging. A failed download must not displace a working installation.
 $installed = "$env:LOCALAPPDATA\XIVLauncher\current"
 $compatible = $false
 if (Test-Path -LiteralPath "$installed/XIVLauncher.exe") {
@@ -57,25 +62,47 @@ $moved = $false
 try {
     [IO.Directory]::Move("$PSScriptRoot\App",$app)
     $moved = $true
-    @{Trial=$trial; UseInstalledLauncher=[bool]$compatible} | ConvertTo-Json | Set-Content -LiteralPath "$app\installation.json" -Encoding utf8NoBOM
-    if ($fresh) {
-        & "$app\tools\New-Trial.ps1" -Windowless -GameRoot $game -Trial $trial -McpDll ''
+    @{Trial=$trial; UseInstalledLauncher=[bool]$compatible; DataMode=$plan.Mode} | ConvertTo-Json | Set-Content -LiteralPath "$app\installation.json" -Encoding utf8NoBOM
+    if (!$plan.Existing) {
+        $options = @{Windowless=$true; GameRoot=$plan.Source; Trial=$trial; Compact=$compact}
+        if ($plan.Resume) {$options.Resume=$true} else {$options.McpDll=''}
+        if ($plan.Download) {$options.PatchReader = $reader}
+        if ($compact -and !$plan.Download) {Save-CompactPlan $pending $plan}
+        & "$app\tools\New-Trial.ps1" @options
+        & "$app\tools\Display.ps1" -ValidateOnly
     } else {
-        & "$app\tools\Update-TrialRenderer.ps1" -Trial $trial
+        & "$app\tools\Update-TrialRenderer.ps1" -Trial $trial -Validate {
+            & "$app\tools\Display.ps1" -ValidateOnly
+        }
     }
-    & "$app\tools\Display.ps1" -ValidateOnly
 } catch {
-    if ($fresh -and (Test-Path -LiteralPath $trial)) {
-        [IO.Directory]::Move($trial,"$root\Incomplete-$([guid]::NewGuid())")
+    if (!$plan.Existing -and (Test-Path -LiteralPath $trial)) {
+        if ($compact -and (Test-Path -LiteralPath "$trial/compact-progress.json") -and !(Test-Path -LiteralPath "$trial/trial.json")) {
+            Write-Warning (Get-XhText '同じセットアップを再実行すると、軽量版の作成を再開します。' 'Run the same installer again to resume the compact copy.' '重新运行同一安装程序可继续创建轻量版。')
+        } else {
+            [IO.Directory]::Move($trial,"$root\Incomplete-$([guid]::NewGuid())")
+            if (!$plan.Download) {[IO.File]::Delete($pending)}
+        }
     }
     if ($moved) { [IO.Directory]::Move($app,"$PSScriptRoot\App") }
     if ($existing) { [IO.Directory]::Move($backup,$app) }
     throw
 }
+if ($compact) {[IO.File]::Delete($pending)}
+if ($plan.Download) {
+    try {Remove-DownloadWorkspace $plan.Source}
+    catch {Write-Warning (Get-XhText "一時ファイルが残っています。 $_" "Temporary files remain. $_" "仍有临时文件。 $_")}
+}
 $menu = if ($TestOnly) {"$root\TestMenu"} else {Join-Path ([Environment]::GetFolderPath('Programs')) 'XIVHeadless'}
 $null = [IO.Directory]::CreateDirectory($menu)
 $shell = New-Object -ComObject WScript.Shell
-foreach ($name in 'XIVHeadless','Preview','Observe') {
+$preview = Join-Path $menu 'XIVHeadless Preview.lnk'
+if ($compact -and (Test-Path -LiteralPath $preview -PathType Leaf) -and
+    $shell.CreateShortcut($preview).TargetPath -eq "$app\Preview.cmd") {
+    [IO.File]::Delete($preview)
+}
+$shortcuts = if ($compact) {'XIVHeadless','Observe'} else {'XIVHeadless','Preview','Observe'}
+foreach ($name in $shortcuts) {
     $link = $shell.CreateShortcut("$menu\XIVHeadless$(if ($name -ne 'XIVHeadless') {" $name"}).lnk")
     $link.TargetPath = "$app\$name.cmd"
     $link.WorkingDirectory = $app

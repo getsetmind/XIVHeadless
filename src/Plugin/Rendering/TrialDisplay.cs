@@ -12,6 +12,7 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
         "null" => Backend.Null,
         "switch" => Backend.Switch,
         "warp" => Backend.Warp,
+        "texture" => Backend.Texture,
         _ => Backend.Default
     };
     private bool hide = Environment.GetEnvironmentVariable("XIVHEADLESS_HIDE") == "1";
@@ -27,9 +28,7 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
     internal bool Requested => mode == Backend.Null;
     internal bool Enabled => mode != Backend.Default;
     internal bool Verified => Requested && device.Verified;
-    internal bool Windowless => mode == Backend.Warp && device.Mode == mode &&
-        device.Adapter == "1414:008C" && device.Surface is { Valid: true } surface &&
-        device.Report is { } report && report.Frame >= surface.Frame && report.Frame - surface.Frame < 15;
+    internal bool Windowless => device.Mode == mode && device.Windowless;
     internal bool CanBlank => mode == device.Mode && device.Switchable;
     internal unsafe bool Hidden
     {
@@ -43,7 +42,7 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
     internal bool Blanking { get; private set; }
     internal string? Adapter => device.Adapter;
     internal DrawStats? Stats => device.Report is { } report && device.Mode == mode
-        ? new DrawStats(mode == Backend.Warp ? "warp" : "hardware", report.Active, report.Frame, report.ForwardedDraws,
+        ? new DrawStats(device.Label, report.Active, report.Frame, report.ForwardedDraws,
             report.SkippedDraws, report.SkippedDispatches, report.SkippedClears) : null;
 
     internal Graphics Status(RenderLease lease, long now, bool? disabled3D, string? adapter)
@@ -69,7 +68,7 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
                 lease.Release(manager, disabled, write);
                 return null;
             }
-            if (lease.Remaining(now) <= 0 || !disabled || Stats is not { Active: true })
+            if (lease.Remaining(now) <= 0 || !disabled || device.Report is not { Active: true })
                 return "Hold expired or renderer unavailable";
         }
         bool blank = op != 0 || RenderCommand.IsBlank(command);
@@ -101,10 +100,14 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
 
     internal bool Begin(long now, long remaining)
     {
-        if (mode is not (Backend.Switch or Backend.Warp) || remaining <= 0) return false;
+        if (remaining <= 0) return false;
         var ptr = getDevice();
-        var current = ActiveDevice.Read(ptr);
-        if (current.Mode != mode || !current.Switchable || current.Report is not { } stats ||
+        return Begin(ptr, ActiveDevice.Read(ptr), now, remaining);
+    }
+
+    private bool Begin(nint ptr, DeviceInfo current, long now, long remaining)
+    {
+        if (current.Mode != mode || current.Report is not { } stats ||
             !ActiveDevice.Request(ptr, mode, Math.Min(remaining, 2000))) return false;
         if (!Blanking)
         {
@@ -121,9 +124,8 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
 
     internal bool Observe(long now, bool inWorld, long remaining)
     {
-        if (!Enabled) return true;
         if (Blanking && (!inWorld || remaining <= 0)) End();
-        if (!inWorld) Show();
+        else if (!inWorld) Show();
         if (now < next) return true;
         next = now + (Blanking ? 100 : Requested ? 1000 : 200);
         nint ptr;
@@ -143,28 +145,21 @@ internal sealed class TrialDisplay(Func<nint> getDevice, Func<nint> getWindow)
             drainFrame = null;
             initialSkips = report.SkippedDraws;
             started = now;
-            if (Begin(now, remaining)) return true;
+            if (Begin(ptr, current, now, remaining)) return true;
             End();
             return false;
         }
         if (current.Report?.Frame != device.Report?.Frame) lastPresentAt = now;
         device = current;
-        if (Blanking)
-        {
-            if (current.Mode != mode || !current.Switchable || now - lastPresentAt > 1500 ||
-                (now >= renew && !ActiveDevice.Request(ptr, mode, Math.Min(remaining, 2000))))
-            {
-                End();
-                return false;
-            }
-            if (now >= renew) renew = now + 400;
-        }
         var active = Blanking && current.Report is { Active: true } s && s.SkippedDraws > initialSkips;
-        if (Blanking && !active && now - started > 1500)
+        bool due = Blanking && now >= renew;
+        if (Blanking && (!CanBlank || now - lastPresentAt > 1500 || (!active && now - started > 1500) ||
+            (due && !ActiveDevice.Request(ptr, mode, Math.Min(remaining, 2000)))))
         {
             End();
             return false;
         }
+        if (due) renew = now + 400;
         if (hide && !keepVisible && inWorld && (Verified || active)) Hide();
         else Show();
         return true;

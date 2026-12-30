@@ -11,6 +11,7 @@ unsafe
         "null" => Backend.Null,
         "switch" => Backend.Switch,
         "warp" => Backend.Warp,
+        "texture" => Backend.Texture,
         _ => Backend.Default
     };
     if (ActiveDevice.Read(0).Verified || ActiveDevice.Request(0, expected, 1))
@@ -20,10 +21,12 @@ unsafe
     HWND window = default;
     try
     {
-        bool composition = Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") == "composition";
-        if (composition)
+        var surface = Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE");
+        bool windowless = surface is "texture" or "composition";
+        if (windowless)
         {
-            if (expected != Backend.Warp) throw new Exception("WARP required for composition fixture");
+            if ((surface, expected) is not (("composition", Backend.Warp) or ("texture", Backend.Texture)))
+                throw new Exception("Backend and surface mismatch");
             fixed (char* name = "FFXIVGAME")
             {
                 WNDCLASSEXW cls = default;
@@ -34,7 +37,7 @@ unsafe
                 if (Win32.RegisterClassExW(&cls) == 0) throw new Exception("Fixture class unavailable");
                 window = Win32.CreateWindowExW(0, name, null, WS.WS_POPUP, 0, 0, 64, 64, default, default, cls.hInstance, null);
             }
-            if (Win32.IsWindow(window)) throw new Exception("Composition fixture created a real window");
+            if (Win32.IsWindow(window)) throw new Exception("Fixture created a real game window");
         }
         else
         {
@@ -57,16 +60,23 @@ unsafe
             var chain = (IDXGISwapChain*)swap;
             Marshal.ThrowExceptionForHR(chain->Present(0, 0));
             var active = ActiveDevice.Read(d);
-            if (composition != (active.Surface is { Valid: true }))
+            if (windowless != active.Windowless || expected != active.Mode)
                 throw new Exception("Surface evidence did not match the requested test");
-            if (composition)
+            if (windowless)
             {
+                if (active.Surface?.Schema != (expected == Backend.Texture ? 2u : 1u))
+                    throw new Exception("Wrong surface schema");
                 if (active.Report is not { Frame: 1 } || active.Surface is not { Frame: 1 })
                     throw new Exception("A single Present must advance both counters exactly once");
                 DXGI_SWAP_CHAIN_DESC actual = default;
                 Marshal.ThrowExceptionForHR(chain->GetDesc(&actual));
                 if (actual.OutputWindow != HWND.NULL) throw new Exception("Unexpected DXGI output window");
-                Console.WriteLine("Managed surface verified, no game HWND");
+                Console.WriteLine($"Managed {surface} surface verified, no game HWND");
+                if (args is ["--session"])
+                {
+                    Fixture.Exercise(d, (ID3D11DeviceContext*)c, chain);
+                    return;
+                }
                 if (Environment.GetEnvironmentVariable("XIVHEADLESS_DISPLAY") == "switchable")
                 {
                     ViewerCheck.Run(d, chain);
@@ -77,7 +87,7 @@ unsafe
                 throw new Exception("Active device mismatch");
             if (ActiveDevice.Request(d, expected, 3001) || ActiveDevice.Request(d, expected, -1))
                 throw new Exception("Accepted invalid duration");
-            if (expected is Backend.Switch or Backend.Warp)
+            if (expected is Backend.Switch or Backend.Warp or Backend.Texture)
             {
                 if (!active.Switchable || active.Report is not { Active: false } initial ||
                     !ActiveDevice.Request(d, expected, 2000))

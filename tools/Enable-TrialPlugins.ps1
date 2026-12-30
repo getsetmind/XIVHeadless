@@ -62,7 +62,7 @@ if ($enabled -notcontains 'XIVHeadless') {throw 'Trial plugin settings were not 
 $backup = Join-Path $Trial 'dalamudConfig.before-enabling.json'
 if (!(Test-Path $backup)) {Copy-Item -LiteralPath $path -Destination $backup}
 $json = $config.ToJsonString()
-Assert-TrialProfileType -Json $json
+$null = Read-TrialPluginConfig -Json $json
 $temp = Join-Path (Split-Path $path) ("dalamudConfig-" + [guid]::NewGuid().ToString('N') + ".tmp")
 [IO.File]::WriteAllText($temp, $json)
 [IO.File]::Move($temp, $path, $true)

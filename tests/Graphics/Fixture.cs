@@ -68,12 +68,23 @@ internal static unsafe class Fixture
         long frame = 0;
         bool paused = false;
         void Write(bool value) => paused = value;
+        int samples = 0;
+        Task<WorldStatus> Status(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            string scenario = $"world-test-{Environment.ProcessId}.txt";
+            string mode = File.Exists(scenario) ? File.ReadAllText(scenario).Trim() : "world";
+            long current = mode == "stale" ? 1 : Volatile.Read(ref frame);
+            uint area = mode == "travel" ? (uint)++samples : 1u;
+            return Task.FromResult(WorldStatus.Sample(current, mode != "title", mode == "loading",
+                mode == "missing" ? null : area));
+        }
         var listener = Wire.Listen(Environment.ProcessId, (cmd, token) =>
         {
             var reply = new TaskCompletionSource<Reply>(TaskCreationOptions.RunContinuationsAsynchronously);
             queue.Enqueue((cmd, reply, token));
             return reply.Task;
-        }, ex => Console.Error.WriteLine(ex.Message), stop.Token);
+        }, ex => Console.Error.WriteLine(ex.Message), stop.Token, Status);
         var clock = Stopwatch.StartNew();
         float* color = stackalloc float[4] { 1, 0, 0, 1 };
         try

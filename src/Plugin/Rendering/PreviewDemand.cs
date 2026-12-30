@@ -6,9 +6,12 @@ namespace XIVHeadless;
 // we cannot safely pause 3D in a switchable session.
 internal sealed class PreviewDemand : IDisposable
 {
-    private readonly string? mode = Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE") == "composition"
-        && Environment.GetEnvironmentVariable("XIVHEADLESS_DRIVER") == "warp"
-        ? Environment.GetEnvironmentVariable("XIVHEADLESS_DISPLAY") : null;
+    private readonly string? mode = (Environment.GetEnvironmentVariable("XIVHEADLESS_SURFACE"),
+        Environment.GetEnvironmentVariable("XIVHEADLESS_DRIVER")) switch
+    {
+        ("composition", "warp") or ("texture", "texture") => Environment.GetEnvironmentVariable("XIVHEADLESS_DISPLAY"),
+        _ => null
+    };
     private MemoryMappedViewAccessor? view;
     private long retryAfter;
 

@@ -61,15 +61,16 @@ export function attention(s) {
   if (s.context?.freeSlots === 0) return t('full')
   return ''
 }
-export function nearbyItems(s, query, kind) {
+export function nearbyItems(actors, query, kind) {
   const q = query.trim().toLowerCase()
-  return (s?.nearby ?? []).filter(
-    (a) => (!kind || kind === a.kind) && [a.name, a.kind, kindLabel(a)].join(' ').toLowerCase().includes(q),
+  if (!q && !kind) return actors
+  return actors.filter((a) =>
+    (!kind || kind === a.kind) && (!q || [a.name, a.kind, kindLabel(a)].join(' ').toLowerCase().includes(q)),
   )
 }
-export function visibleAddons(s, query = '') {
+export function visibleAddons(addons, query = '') {
   const q = query.trim().toLowerCase()
-  return (s?.addons ?? []).filter((a) => a.name.toLowerCase().includes(q) || String(a.id) === q)
+  return q ? addons.filter((a) => a.name.toLowerCase().includes(q) || String(a.id) === q) : addons
 }
 export function battleDetails(a) {
   if (a.kind !== 'BattleNpc') return ''

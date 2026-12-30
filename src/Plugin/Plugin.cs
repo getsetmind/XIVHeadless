@@ -43,7 +43,7 @@ public sealed class Plugin : IDalamudPlugin
             provider.RegisterFunc(ReadIpc);
             framework.Update += Update;
             listener = Task.Run(() => Wire.Listen(Environment.ProcessId, HandlePipe,
-                ex => log.Warning(ex, "Observer endpoint unavailable"), stop.Token));
+                ex => log.Warning(ex, "Observer endpoint unavailable"), stop.Token, ReadWorldStatus));
         }
         catch
         {
@@ -75,6 +75,13 @@ public sealed class Plugin : IDalamudPlugin
         if (disposed || !framework.IsInFrameworkUpdateThread) throw new InvalidOperationException("Requires framework thread");
         return JsonSerializer.SerializeToElement(sampler.Read(frame, render.Status()), Protocol.Json);
     }
+
+    private Task<WorldStatus> ReadWorldStatus(CancellationToken token) =>
+        framework.RunOnFrameworkThread(() =>
+        {
+            token.ThrowIfCancellationRequested();
+            return disposed ? default : sampler.ReadStatus(frame);
+        });
 
     private Task<Reply> HandlePipe(int command, CancellationToken token)
     {

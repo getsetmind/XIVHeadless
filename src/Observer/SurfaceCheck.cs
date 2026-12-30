@@ -14,10 +14,11 @@ internal static class SurfaceCheck
         {
             if (w.Phase != "world" || w.Player == null || w.TerritoryId == 0 || w.Missing.Length > 0 ||
                 !w.Graphics.Windowless || w.Graphics.Surface is not { } surface || w.Graphics.Draw is not { } draw)
-                throw new InvalidOperationException("Expected a live WARP composition surface, no game window and complete world data.");
+                throw new InvalidOperationException("Expected a live windowless surface and complete world data.");
             first ??= w;
             if (previous is { } last && last.Graphics.Surface is { } prior &&
                 (w.TerritoryId != last.TerritoryId || w.Frame < last.Frame || surface.Frame < prior.Frame ||
+                 surface.Schema != prior.Schema || w.Graphics.ActiveAdapter != last.Graphics.ActiveAdapter ||
                  draw.Presents < last.Graphics.Draw!.Presents || surface.Requests != prior.Requests ||
                  surface.Generation != prior.Generation || surface.Width != prior.Width || surface.Height != prior.Height))
                 throw new InvalidOperationException("World or surface changed.");
@@ -37,13 +38,12 @@ internal static class SurfaceCheck
         var sequence = new Sequence();
         for (int i = 0; i < 85; i++)
         {
-            var reply = await Wire.Query(pid, RenderCommand.Snapshot, stop);
-            if (reply is not { Ok: true, World: { } w })
-                throw new InvalidOperationException("No live game data.");
+            var w = await Wire.QueryWorld(pid, RenderCommand.Snapshot, stop);
             if (sequence.Accept(w))
             {
                 var surface = w.Graphics.Surface!.Value;
-                Console.WriteLine($"Verified WARP composition on PID {pid}: OutputWindow=NULL, FFXIVGAME windows=0, " +
+                var kind = surface.Schema == 1 ? "WARP composition" : "offscreen texture";
+                Console.WriteLine($"Verified {kind} on PID {pid}: OutputWindow=NULL, FFXIVGAME windows=0, " +
                     $"requests={surface.Requests}, {surface.Width}x{surface.Height}, {sequence.Count} in-world samples, " +
                     $"surface frames +{sequence.SurfaceFrames}, {w.Nearby.Length} nearby.");
                 return;

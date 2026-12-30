@@ -9,7 +9,7 @@ internal enum IdleScene { None, World, Title, Disconnected }
 internal sealed class RenderLease
 {
     public const int GraceMs = 3000;
-    public bool Owns { get; private set; }
+    public bool Owns => owner != 0;
     public string State { get; private set; } = "normal";
     private IdleScene scene;
     private long expiry;
@@ -28,8 +28,7 @@ internal sealed class RenderLease
 
     public void UpdateIdle(long now, bool requested, nint identity, bool disabled, Action<bool> write)
     {
-        if (State == "released") manualOverride = true;
-        if (manualOverride || !requested || stableSince == null || identity == 0)
+        if (manualOverride || !requested || stableSince == null)
         {
             idleSince = null;
             if (Owns && State == "idle3d") Release(identity, disabled, write);
@@ -80,7 +79,10 @@ internal sealed class RenderLease
         if (owner != identity || !disabled)
         {
             // Different render manager, or ownership has already been revoked.
-            Owns = false;
+            owner = 0;
+            // A missing manager can be temporary. An active one that revoked
+            // our flag takes precedence until the plugin is reloaded.
+            if (identity != 0) manualOverride = true;
             State = "released";
             return;
         }
@@ -99,7 +101,6 @@ internal sealed class RenderLease
         if (disabled && !Owns) return "3D is already disabled by another owner";
         if (!Owns) write(true);
         owner = identity;
-        Owns = true;
         expiry = now + seconds * 1000L;
         State = "paused3d";
         return null;
@@ -108,7 +109,6 @@ internal sealed class RenderLease
     public void Release(nint identity, bool disabled, Action<bool> write)
     {
         if (Owns && identity == owner && disabled) write(false);
-        Owns = false;
         lastPose = null;
         State = identity == 0 ? "unavailable" : disabled && identity != owner ? "external" : "normal";
         owner = 0;

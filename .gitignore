@@ -20,6 +20,9 @@ artifacts/
 *.pfx
 *.key
 trial.json
+compact-assets.json
+compact-progress.json
+.compact-*.part
 launcherConfigV3.json
 dalamudConfig.json
 Profile/

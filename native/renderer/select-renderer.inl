@@ -12,6 +12,9 @@ static const xiv::backend requested = [] {
     if (!wcscmp(value, L"null")) return xiv::backend::null_device;
     if (!wcscmp(value, L"switch")) return xiv::backend::hardware;
     if (!wcscmp(value, L"warp")) return xiv::backend::warp;
+    if (!wcscmp(value, L"texture") &&
+        GetEnvironmentVariableW(L"XIVHEADLESS_SURFACE", value, 16) == 7 &&
+        !wcscmp(value, L"texture")) return xiv::backend::texture;
     return xiv::backend::none;
 }();
 const auto selection = ((DriverType == D3D_DRIVER_TYPE_HARDWARE || DriverType == D3D_DRIVER_TYPE_UNKNOWN)

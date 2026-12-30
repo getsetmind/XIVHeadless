@@ -44,8 +44,8 @@ function schedule() {
   }
 }
 
-const panels = ['near', 'enemy', 'addon']
 const queryField = { near: 'filter', enemy: 'enemyQuery', addon: 'addonQuery' }
+const panels = Object.keys(queryField)
 const addonKey = (a) => a.id + '/' + a.name
 let kindsKey = ''
 for (const tab of panels) {
@@ -103,8 +103,9 @@ function list(s) {
   const enemies = all.filter(isEnemy)
   const types = [...new Set(all.map((a) => a.kind))].sort()
   if (active?.kind && !types.includes(active.kind)) types.push(active.kind)
-  if (types.join() !== kindsKey) {
-    kindsKey = types.join()
+  const typeKey = types.join()
+  if (typeKey !== kindsKey) {
+    kindsKey = typeKey
     $('kind').replaceChildren(
       new Option(t('allKinds'), ''),
       ...types.map((kind) => new Option(kindLabel({ kind }), kind)),
@@ -118,12 +119,8 @@ function list(s) {
   put('count', String(all.length))
   put('enemy-count', String(enemies.length))
   put('addon-count', s?.addons ? String(s.addons.length) : '—')
-  const items = addon
-    ? all
-    : nearbyItems(s, query, panel === 'near' ? active?.kind : '').filter(
-        (a) => panel !== 'enemy' || isEnemy(a),
-      )
-  const rows = addon ? visibleAddons(s, query) : items
+  const items = addon ? all : panel === 'enemy' ? nearbyItems(enemies, query) : nearbyItems(all, query, active?.kind)
+  const rows = addon ? visibleAddons(s?.addons ?? [], query) : items
   const chosen = rows.find((a) => (addon ? addonKey(a) === active?.addon : a.id === radar.selected))
   inspectAddon(s, addon ? chosen : null)
   if (!addon && !chosen && radar.selected != null) radar.selected = null
@@ -262,10 +259,10 @@ function render() {
   put('connection', state)
   $('connection').dataset.state = held ? 'past' : online ? 'live' : 'lost'
   const graphics = s?.graphics
-  put('render', displayMode(graphics, history.drawRates()))
+  const rates = graphics?.draw ? history.drawRates() : null
+  put('render', displayMode(graphics, rates))
   $('drawing').hidden = !graphics?.draw
   if (graphics?.draw) {
-    const rates = history.drawRates()
     const backend = graphics.draw.backend === 'warp' ? 'WARP' : 'GPU'
     put('draw-title', t('statsPrefix') + backend + (rates ? '' : t('measuring')))
     put(

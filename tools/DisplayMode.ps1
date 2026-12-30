@@ -33,9 +33,8 @@ function New-DisplayPage([string]$Preferred) {
 }
 
 function Select-DisplayMode([string]$Preferred) {
-    [void](Add-Type -AssemblyName System.Windows.Forms)
-    [Windows.Forms.Application]::EnableVisualStyles()
     $page = New-DisplayPage $Preferred
+    [Windows.Forms.Application]::EnableVisualStyles()
     $answer = [Windows.Forms.TaskDialog]::ShowDialog($page)
     if ($answer -eq $page.Buttons[0]) {return 'switchable'}
     if ($answer -eq $page.Buttons[1]) {return 'fixed'}

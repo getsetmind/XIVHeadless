@@ -7,6 +7,7 @@ param(
     [switch]$PrepareLogin,
     [switch]$ManualLogin,
     [switch]$ValidateOnly,
+    [switch]$UpdateRenderer,
     [switch]$InstalledLauncher,
     [string]$Trial = "$env:LOCALAPPDATA\XIVHeadless\Trial",
     [string]$Launcher = "$env:LOCALAPPDATA\XIVLauncher\current\XIVLauncher.exe"
@@ -17,10 +18,17 @@ $Trial = (Resolve-Path -LiteralPath $Trial).Path
 $profile = Join-Path $Trial 'Profile'
 $install = Join-Path $Trial 'Client'
 $meta = Get-Content -LiteralPath "$Trial\trial.json" -Raw | ConvertFrom-Json
-if (Get-Process ffxiv_dx11 -ErrorAction SilentlyContinue | Where-Object Path -eq "$install\game\ffxiv_dx11.exe") {
+if ($meta.Compact) {
+    if (!$meta.Windowless -or ($Display -and $Display -ne 'fixed')) {
+        throw 'Compact trials require fixed headless mode.'
+    }
+    $Display = 'fixed'
+}
+$running = @(Get-Process ffxiv_dx11,XIVLauncher -ErrorAction SilentlyContinue)
+if ($running.Path -contains "$install\game\ffxiv_dx11.exe") {
     throw 'This trial is already running.'
 }
-if (!$ValidateOnly -and (Get-Process ffxiv_dx11,XIVLauncher -ErrorAction SilentlyContinue)) {
+if (!$ValidateOnly -and $running.Count) {
     if (!$PrepareLogin) { throw 'Exit your current game and launcher first, or use -PrepareLogin for a fresh profile.' }
     if (Get-ChildItem -LiteralPath $profile -Force | Where-Object Name -notin 'launcherConfigV3.json','dalamudConfig.json') {
         throw 'Parallel pre-launch requires a fresh test profile.'
@@ -31,8 +39,7 @@ $settings = Get-Content -LiteralPath "$profile\launcherConfigV3.json" -Raw | Con
 if ($settings.GamePath -ne $install) {
     throw 'Unexpected launcher test path'
 }
-if ($Display -and !$meta.Windowless) {throw 'Display modes require a Windowless profile.'}
-if ($InstalledLauncher -and !$meta.Windowless) {throw '-InstalledLauncher is for a Windowless profile only.'}
+if (!$meta.Windowless -and ($Display -or $InstalledLauncher -or $UpdateRenderer)) {throw 'These launch options require a Windowless profile.'}
 if ($meta.Windowless) {
     if (!$Display) { $Display = 'switchable' }
     if ($Mode -ne 'Warp' -or $KeepWindow -or $PSBoundParameters.ContainsKey('Launcher')) {
@@ -59,37 +66,38 @@ if ($meta.Windowless) {
             }
         }
     }
-    $package = Join-Path $PSScriptRoot '../artifacts/SurfaceTrial/Renderer/ReShade64.dll'
-    if ((Get-FileHash -LiteralPath $package).Hash -ne $meta.Renderer) {throw 'Update the isolated windowless renderer first.'}
-    # On first boot JSON arrays are plain. Dalamud later serializes some as
-    # objects containing $values. Do not start without the control channel.
     . "$PSScriptRoot/Trial-PluginConfig.ps1"
-    $configJson = [IO.File]::ReadAllText("$profile/dalamudConfig.json")
-    Assert-TrialProfileType -Json $configJson
-    $dalamud = $configJson | ConvertFrom-Json -AsHashtable
-    $locations = $dalamud.DevPluginLoadLocations
-    if ($locations -is [Collections.IDictionary]) { $locations = $locations['$values'] }
-    $plugins = $dalamud.DefaultProfile.Plugins
-    if ($plugins -is [Collections.IDictionary]) { $plugins = $plugins['$values'] }
+    $config = Read-TrialPluginConfig (Get-Content -LiteralPath "$profile/dalamudConfig.json" -Raw)
     $plugin = (Resolve-Path -LiteralPath "$PSScriptRoot/../artifacts/SurfaceTrial/Plugin/XIVHeadless.dll").Path
-    $setting = $dalamud.DevPluginSettings[$plugin]
-    if (!$setting.StartOnBoot -or !$setting.WorkingPluginId -or !$dalamud.IsDisableViewport -or
-        !$dalamud.DevMode -or !$dalamud.DefaultProfile.e -or $dalamud.PluginSafeMode -or
-        !($locations | Where-Object { $_.Path -eq $plugin -and $_.IsEnabled }) -or
-        !($plugins | Where-Object { $_.InternalName -eq 'XIVHeadless' -and $_.IsEnabled -and $_.WorkingPluginId -eq $setting.WorkingPluginId })) {
+    if (!$config.IsDisableViewport -or (Get-TrialPluginPath $config 'XIVHeadless') -ne $plugin) {
         throw 'Enable the dedicated XIVHeadless plugin and disable separate viewports before launching the windowless trial.'
     }
     $ManualLogin = $true
 }
-if ((Get-Content -LiteralPath "$($meta.GameRoot)\game\ffxivgame.ver" -Raw).Trim() -ne $meta.Version -or
-    (Get-FileHash -LiteralPath "$install\game\ffxiv_dx11.exe").Hash -ne (Get-FileHash -LiteralPath "$($meta.GameRoot)\game\ffxiv_dx11.exe").Hash) {
-    throw 'Game version changed. Recreate the test environment.'
+if ($meta.Compact) {
+    . "$PSScriptRoot/CompactAssets.ps1"
+    Assert-CompactAssets -Trial $Trial -Stamp $meta.Compact -Version $meta.Version -ClientSHA256 $meta.ClientSHA256
+} else {
+    if ((Get-Content -LiteralPath "$($meta.GameRoot)\game\ffxivgame.ver" -Raw).Trim() -ne $meta.Version -or
+        (Get-FileHash -LiteralPath "$install\game\ffxiv_dx11.exe").Hash -ne (Get-FileHash -LiteralPath "$($meta.GameRoot)\game\ffxiv_dx11.exe").Hash) {
+        throw 'Game version changed. Recreate the test environment.'
+    }
+    foreach ($n in 'movie','sqpack') {
+        $folder = Get-Item -LiteralPath "$install\game\$n"
+        if ($folder.LinkType -ne 'Junction' -or $folder.LinkTarget -ne "$($meta.GameRoot)\game\$n") {throw "Wrong $n folder"}
+    }
+}
+if ($meta.Windowless) {
+    . "$PSScriptRoot/Trial-Renderer.ps1"
+    Assert-PrivateRenderer $Trial $meta.GameRoot
+    $renderer = Get-TrialRenderer $true
+    if ($renderer.Hash -ne $meta.Renderer) {
+        if ($ValidateOnly -or !$UpdateRenderer) {throw 'Update the isolated windowless renderer first.'}
+        & "$PSScriptRoot/Update-TrialRenderer.ps1" -Trial $Trial
+        $meta.Renderer = $renderer.Hash
+    }
 }
 if ((Get-FileHash -LiteralPath "$install\game\dxgi.dll").Hash -ne $meta.Renderer) {throw 'Renderer changed'}
-foreach ($n in 'movie','sqpack') {
-    $folder = Get-Item -LiteralPath "$install\game\$n"
-    if ($folder.LinkType -ne 'Junction' -or $folder.LinkTarget -ne "$($meta.GameRoot)\game\$n") {throw "Wrong $n folder"}
-}
 if ($ValidateOnly) {Write-Host (Get-XhText "起動前の確認が完了しました。" "Preflight checks passed." "启动前检查已完成。"); return}
 # Only the launcher child inherits the renderer selection, even on launch failure.
 $start = [Diagnostics.ProcessStartInfo]::new($Launcher)

@@ -7,9 +7,12 @@ if not defined VSCMD_VER (
 if not defined VSCMD_VER call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
 if errorlevel 1 exit /b 1
 if not exist out mkdir out
-cl /nologo /std:c++20 /EHsc /W4 /WX /O2 /Fo:out\ /Fe:out\composition.exe composition.cpp d3d11.lib dxgi.lib
+set "FLAGS=/nologo /std:c++20 /EHsc /W4 /WX /O2 /Fo:out\"
+cl %FLAGS% /Fe:out\composition.exe probes\composition.cpp d3d11.lib dxgi.lib
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 /WX /O2 /Fo:out\ /Fe:out\caps.exe caps.cpp d3d11.lib dxgi.lib
+cl %FLAGS% /Fe:out\caps.exe probes\caps.cpp d3d11.lib dxgi.lib
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 /WX /O2 /Fo:out\ /Fe:out\probe.exe probe.cpp d3d11.lib dxgi.lib d3dcompiler.lib user32.lib
+cl %FLAGS% /Iprotocol /Irenderer /Fe:out\probe.exe probes\probe.cpp d3d11.lib dxgi.lib d3dcompiler.lib user32.lib
+if errorlevel 1 exit /b 1
+cl %FLAGS% /Iprotocol /Fe:out\XIVHeadless.Session.exe session\session.cpp user32.lib gdi32.lib
 exit /b %errorlevel%

@@ -5,7 +5,7 @@ using Win32 = TerraFX.Interop.Windows.Windows;
 
 namespace XIVHeadless;
 
-internal enum Backend : uint { Default, Null, Switch, Warp }
+internal enum Backend : uint { Default, Null, Switch, Warp, Texture }
 
 [StructLayout(LayoutKind.Sequential)]
 internal struct FrameReport
@@ -17,7 +17,10 @@ internal struct FrameReport
 internal readonly record struct DeviceInfo(string? Adapter, Backend Mode, FrameReport? Report, SurfaceReport? Surface = null)
 {
     internal bool Verified => Mode == Backend.Null && Adapter == "0000:0000";
-    internal bool Switchable => Mode is Backend.Switch or Backend.Warp && Report.HasValue;
+    internal bool Switchable => Mode is Backend.Switch or Backend.Warp or Backend.Texture && Report.HasValue;
+    internal string Label => Mode switch { Backend.Warp => "warp", Backend.Texture => "texture", _ => "hardware" };
+    internal bool Windowless => Surface is { } surface && Report is { } report &&
+        surface.Matches(Label, Adapter, report.Frame);
 }
 
 internal static unsafe class ActiveDevice
@@ -72,10 +75,10 @@ internal static unsafe class ActiveDevice
             string? adapter = ReadAdapter((IUnknown*)d);
             var mode = ReadField<Backend>(d, BackendId) ?? Backend.Default;
             if (adapter == null || mode == Backend.Warp && adapter != "1414:008C" ||
-                mode == Backend.Switch && adapter is "0000:0000" or "1414:008C")
+                mode is Backend.Switch or Backend.Texture && !SurfaceReport.HardwareAdapter(adapter))
                 mode = Backend.Default;
-            var report = mode is Backend.Switch or Backend.Warp ? ReadField<FrameReport>(d, StatsId) : null;
-            var surface = mode == Backend.Warp ? ReadField<SurfaceReport>(d, SurfaceId) : null;
+            var report = mode is Backend.Switch or Backend.Warp or Backend.Texture ? ReadField<FrameReport>(d, StatsId) : null;
+            var surface = mode is Backend.Warp or Backend.Texture ? ReadField<SurfaceReport>(d, SurfaceId) : null;
             return new(adapter, mode, report, surface);
         }
         finally { d->Release(); }
@@ -88,7 +91,8 @@ internal static unsafe class ActiveDevice
         if (d == null) return false;
         try
         {
-            if (ReadField<Backend>(d, BackendId) != Backend.Warp || ReadField<ulong>(d, IdleId) == null) return false;
+            if (ReadField<Backend>(d, BackendId) is not (Backend.Warp or Backend.Texture) ||
+                ReadField<ulong>(d, IdleId) == null) return false;
             var key = IdleId;
             ulong until = idle ? Win32.GetTickCount64() + 1000 : 0;
             return d->SetPrivateData(&key, sizeof(ulong), &until).SUCCEEDED;
@@ -100,7 +104,7 @@ internal static unsafe class ActiveDevice
     // same upper limit even if the managed side stops updating or is unloaded.
     internal static bool Request(nint ptr, Backend mode, long durationMs)
     {
-        if (mode is not (Backend.Switch or Backend.Warp) || durationMs is < 0 or > 3000) return false;
+        if (mode is not (Backend.Switch or Backend.Warp or Backend.Texture) || durationMs is < 0 or > 3000) return false;
         ID3D11Device* d = Acquire(ptr);
         if (d == null) return false;
         try

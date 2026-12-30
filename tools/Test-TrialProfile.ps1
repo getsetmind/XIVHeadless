@@ -15,14 +15,14 @@ foreach ($file in $renderer,$mcp) {Set-Content -LiteralPath $file -Value 'test f
     ConvertTo-Json | Set-Content -LiteralPath "$trial/trial.json"
 $path = Join-Path $trial 'Profile/dalamudConfig.json'
 function Assert-PluginEntries([string]$Source, [int]$Count) {
-    Assert-TrialProfileType -Json $Source
-    $cfg = $Source | ConvertFrom-Json -AsHashtable
+    $cfg = Read-TrialPluginConfig -Json $Source
     if (!$cfg.DevMode -or !$cfg.IsDisableViewport -or $cfg.DefaultProfile.Plugins.Count -ne $Count -or
         $cfg.DevPluginLoadLocations.Count -ne $Count -or $cfg.DevPluginSettings.Count -ne $Count) {
         throw 'Incomplete trial profile.'
     }
     foreach ($item in $cfg.DevPluginLoadLocations) {
         $name = [IO.Path]::GetFileNameWithoutExtension($item.Path)
+        if ((Get-TrialPluginPath $cfg $name) -ne $item.Path) {throw "Incorrect trial plugin path: $name"}
         $entry = @($cfg.DefaultProfile.Plugins | Where-Object InternalName -eq $name)
         $dev = $cfg.DevPluginSettings[$item.Path]
         if (!$item.IsEnabled -or !$dev.StartOnBoot -or !$dev.WorkingPluginId -or $dev.AutomaticReloading -or
@@ -38,7 +38,7 @@ foreach ($optional in '',$mcp) {
 }
 $bad = '{"DefaultProfile":{"n":"DEFAULT","$type":"Dalamud.Plugin.Internal.Profiles.ProfileModelV1, Dalamud"}}'
 $rejected = $false
-try {Assert-TrialProfileType -Json $bad} catch { $rejected = $_.Exception.Message -like 'The first DefaultProfile*' }
+try {$null = Read-TrialPluginConfig -Json $bad} catch { $rejected = $_.Exception.Message -like 'The first DefaultProfile*' }
 if (!$rejected) {throw 'A late type declaration was accepted.'}
 @'
 {
@@ -91,9 +91,22 @@ $wrapped.DevPluginLoadLocations = @{'$values'=$wrapped.DevPluginLoadLocations}
 $wrapped.DefaultProfile.Plugins = @{'$values'=$wrapped.DefaultProfile.Plugins}
 $wrapped | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
 if ((Get-TrialMcpCli $trial) -ne $client) { throw 'Wrong MCP CLI for full profile.' }
+$parsed = Read-TrialPluginConfig (Get-Content -LiteralPath $path -Raw)
+if ((Get-TrialPluginPath $parsed 'XIVHeadless') -ne $plugin) {throw 'Wrapped profile changed the plugin location.'}
+foreach ($change in 'duplicate','wrong-id','safe-mode','disabled') {
+    $cfg = Read-TrialPluginConfig (Get-Content -LiteralPath $path -Raw)
+    switch ($change) {
+        'duplicate' { $cfg.DefaultProfile.Plugins += $cfg.DefaultProfile.Plugins[0] }
+        'wrong-id' { $cfg.DevPluginSettings[$plugin].WorkingPluginId = [guid]::NewGuid().ToString() }
+        'safe-mode' { $cfg.PluginSafeMode = $true }
+        'disabled' { $cfg.DevPluginLoadLocations[0].IsEnabled = $false }
+    }
+    try { $null = Get-TrialPluginPath $cfg 'XIVHeadless'; throw "Accepted plugin configuration: $change" }
+    catch { if ($_.Exception.Message -notmatch '^(Enable one XIVHeadless|Invalid trial XIVHeadless)') {throw} }
+}
 $wrapped.DevPluginSettings[$mcp].StartOnBoot = $false
 $wrapped | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $path
 $rejected = $false
-try { $null = Get-TrialMcpCli $trial } catch { $rejected = $_.Exception.Message -like 'Invalid trial MCP*' }
+try { $null = Get-TrialMcpCli $trial } catch { $rejected = $_.Exception.Message -like 'Invalid trial DalamudMCP*' }
 if (!$rejected) { throw 'Disabled MCP registration accepted.' }
 Write-Host 'Trial profile creation, recovery, plugin registration and MCP binding checks passed.'

@@ -2,30 +2,59 @@
 
 [日本語](README.md) · [English](README.en.md) · 简体中文
 
-XIVHeadless 可以在 Windows 上启动 FFXIV，全程无需创建游戏窗口。登录后，在浏览器里打开本地地图就能查看角色位置和附近的敌人。多开时，选中角色即可切换地图和事件记录。
+XIVHeadless 可以在不创建游戏主窗口的情况下运行 Windows 版 FFXIV。
+进入游戏世界后，你可以在浏览器中查看角色位置和附近的敌人。
+同时运行多个客户端时，选择角色即可切换地图和事件记录。
 
-想看游戏画面时，从开始菜单打开 `XIVHeadless Preview`。预览每 5 帧更新一次，关闭或最小化预览窗口后就会停止渲染。
+**预览窗口和地图仅供查看。**
+登录时仍会显示 XIVLauncher 窗口。选择角色和移动需要另外的操作工具。
+使用开发版时，可以参考 [DalamudMCP 配置方法](docs/windowless.md#dalamudmcpに接続する)。
 
-预览窗口只能查看画面，无法向游戏发送鼠标或键盘输入。要选择角色或移动，请使用开发版并单独配置 [DalamudMCP](docs/windowless.md#dalamudmcpに接続する)。
+## 在 Windows 上启动
 
-关闭预览后，角色在正常状态下保持静止时，游戏每秒最多更新 10 次。移动角色或打开预览即可解除限制。将 `xh.cmd --pid 12345 off` 中的 12345 换成游戏进程的 PID 后运行，即可停用自动暂停，直到插件重新加载。
+需要 Windows x64 和 PowerShell 7。安装包不支持 Steam 账号。简体中文仅指界面语言。
+请从 [Releases](https://github.com/getsetmind/XIVHeadless/releases) 下载 `XIVHeadless-Setup.exe`。从 v0.1.0-beta.3 起，安装时可以选择数据存储方式。
 
-## 首次启动
+1. 关闭游戏和启动器，运行 `XIVHeadless-Setup.exe`。
+2. 确认安装程序预选的数据存储方式。
 
-需要 Windows x64、PowerShell 7 和已更新到最新版本的 FFXIV。安装包不支持 Steam 账号。简体中文仅指界面语言。
+   | 检测结果 | 默认操作 |
+   | --- | --- |
+   | 已安装原游戏 | 共享游戏数据。也可以选择创建独立的轻量副本 |
+   | 未找到原游戏 | 全新安装轻量版（实验性）。如果原游戏在其他位置，可手动指定目录 |
+   | 已安装 XIVHeadless | 更新时保留原有存储方式和配置 |
 
-1. 关闭游戏和平时使用的启动器，从 [Releases](https://github.com/getsetmind/XIVHeadless/releases) 下载并运行 `XIVHeadless-Setup.exe`。如果提示选择目录，请选择包含 `boot` 和 `game` 的文件夹。
-2. 从开始菜单打开 `XIVHeadless`，选择启动模式后在 XIVLauncher 中手动登录。默认使用“可切换模式”，可以随时打开预览。
-3. 启动 `XIVHeadless Observe`，在浏览器中[打开地图](http://127.0.0.1:17351/)。右上角可以切换显示语言。
+3. 从开始菜单打开 `XIVHeadless`，在 XIVLauncher 中手动登录。使用共享数据时，选择“可切换模式”即可打开 `XIVHeadless Preview`，每 5 帧更新一次。
+4. 打开 `XIVHeadless Observe`，在本机浏览器中[查看地图](http://127.0.0.1:17351/)。显示地形需要[本地 vnavmesh 缓存](docs/observer.md#現在地を確認する)。
 
-如果不需要预览，可在登录前在 XIVHeadless 中选择“完全无窗口模式”。切换模式后需要重启游戏。
+关闭或最小化预览窗口后，画面传输会停止。两种启动模式都可以在[空闲时](docs/windowless.md#ヘッドレス起動とプレビュー)将游戏更新频率限制为每秒 10 次。
 
-## 启动器与更新
+**轻量版仅支持完全无窗口模式，目标分区须为 NTFS。** 如果要使用预览或保留原游戏，建议共享数据。
+从原游戏创建轻量副本时，实测开始前需约 92 GiB 可用空间，完成后占用 66.42 GiB。
 
-安装程序会优先使用电脑上兼容的 [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher)。如果没有兼容版本，安装程序会下载上游源码并在本机编译。首次安装需要联网，可能需要几分钟。若没有 .NET 10 SDK，还会临时下载约 290 MiB 的 SDK。专用配置保存在 `%LOCALAPPDATA%\XIVHeadless\Desktop` 下。
+全新安装时，请另选补丁的临时保存位置，在首次下载专用的 XIVLauncher 中手动登录并确认下载。
+目前已用模拟补丁验证了安装和启动前检查。尚未验证从实际服务器下载和进入游戏世界。[安装详情](docs/windowless.md#初回セットアップ)
 
-**如果专用启动器提示更新或修复，请取消。** 专用客户端与原游戏共用 `movie` 和 `sqpack` 目录。请通过平时使用的启动器更新游戏，然后重新创建专用环境。
+## 更新游戏
 
-日文文档 · [地图和命令行](docs/observer.md) · [构建方法](CONTRIBUTING.md) · [架构](docs/architecture.md) · [实测结果](docs/results.md)
+**日常启动时，如果专用启动器提示更新或修复，请取消。**
+修改共享的 `sqpack` 和 `movie` 会影响原游戏。直接更新轻量版会导致文件与安装记录不符。
 
-XIVHeadless 的独立原创代码采用 [MIT 许可证](LICENSE)。另见[第三方许可说明](THIRD_PARTY.md)。
+若有原游戏，请先通过平时使用的启动器更新游戏。关闭游戏、启动器和相关工具，将 `%LOCALAPPDATA%\XIVHeadless\Desktop` 下的 `Windowless` 重命名为未使用的备份名称，再次运行安装程序[创建新环境](docs/windowless.md#ゲームを更新した後の再設定)。确认新环境可用前请保留备份。仅更新 XIVHeadless 时，保留原目录并直接运行新版安装程序。
+
+## 在 Mac 上测试
+
+请从 [Releases](https://github.com/getsetmind/XIVHeadless/releases) 下载 Apple Silicon 测试版 `XIVHeadless-macOS.zip`，也可以[在 Windows 上从源码构建](CONTRIBUTING.md#mac用の検証版を作る)。
+请先安装 XIV on Mac 并更新游戏。专用副本和原游戏必须位于同一个 APFS 卷上。
+尚未在 Mac 实机上验证游戏启动和进入世界。
+
+在解压后的 `XIVHeadless` 文件夹中打开终端，依次运行 `./XIVHeadless.command check` 和 `./XIVHeadless.command prepare`。
+用 `./XIVHeadless.command switchable` 或 `./XIVHeadless.command fixed` 启动，再在另一个终端中运行 `./XIVHeadless.command verify` 检查游戏。
+
+## 日文文档
+
+- [Windows 安装和启动](docs/windowless.md) / [Mac 测试步骤](docs/macos.md) / [地图和命令行](docs/observer.md)
+- [构建和测试](CONTRIBUTING.md) / [架构](docs/architecture.md) / [实测结果](docs/results.md)
+- [创建轻量副本与中断后继续复制](docs/compact.md) / [待办事项](TODO.md)
+
+[MIT 许可证](LICENSE) · [首次下载专用启动器的改动适用 GPLv3](platform/windows/Download/COPYING) · [第三方许可说明](THIRD_PARTY.md)

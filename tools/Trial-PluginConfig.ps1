@@ -40,13 +40,39 @@ function New-TrialPluginConfig {
     return $config
 }
 
-function Assert-TrialProfileType {
-    param([Parameter(Mandatory)][string]$Json)
-    $document = [System.Text.Json.JsonDocument]::Parse($Json)
-    try {
-        $first = $document.RootElement.GetProperty('DefaultProfile').EnumerateObject() | Select-Object -First 1
-        if ($first.Name -cne '$type' -or $first.Value.GetString() -cne 'Dalamud.Plugin.Internal.Profiles.ProfileModelV1, Dalamud') {
-            throw 'The first DefaultProfile property must declare the Dalamud profile type. Repair the trial before starting.'
-        }
-    } finally { $document.Dispose() }
+function Read-TrialPluginConfig([string]$Json) {
+    $config = $Json | ConvertFrom-Json -AsHashtable
+    $profile = $config.DefaultProfile
+    # ConvertFrom-Json preserves dictionary order from PowerShell 7.3 onward.
+    if ($PSVersionTable.PSVersion -ge [version]'7.3') {
+        $first = $profile.psbase.Keys | Select-Object -First 1
+    } else {
+        $document = [System.Text.Json.JsonDocument]::Parse($Json)
+        try { $first = ($document.RootElement.GetProperty('DefaultProfile').EnumerateObject() | Select-Object -First 1).Name }
+        finally { $document.Dispose() }
+    }
+    if ($first -cne '$type' -or $profile['$type'] -cne 'Dalamud.Plugin.Internal.Profiles.ProfileModelV1, Dalamud') {
+        throw 'The first DefaultProfile property must declare the Dalamud profile type. Repair the trial before starting.'
+    }
+    # New profiles use arrays. Dalamud may save them in Json.NET wrappers.
+    if ($profile.Plugins -is [Collections.IDictionary]) { $profile.Plugins = $profile.Plugins['$values'] }
+    if ($config.DevPluginLoadLocations -is [Collections.IDictionary]) {
+        $config.DevPluginLoadLocations = $config.DevPluginLoadLocations['$values']
+    }
+    return $config
+}
+
+function Get-TrialPluginPath($Config, [string]$Name) {
+    $plugins = @($Config.DefaultProfile.Plugins | Where-Object { $_.InternalName -ceq $Name -and $_.IsEnabled })
+    $locations = @($Config.DevPluginLoadLocations | Where-Object {
+        $_.IsEnabled -and [IO.Path]::GetFileName($_.Path) -eq "$Name.dll"
+    })
+    if (!$Config.DevMode -or $Config.PluginSafeMode -or !$Config.DefaultProfile.e -or $plugins.Count -ne 1 -or $locations.Count -ne 1) {
+        throw "Enable one $Name plugin in the trial profile."
+    }
+    $dll = $locations[0].Path
+    $settings = $Config.DevPluginSettings[$dll]
+    if (!$settings.StartOnBoot -or !$settings.WorkingPluginId -or $settings.WorkingPluginId -ne $plugins[0].WorkingPluginId -or
+        !(Test-Path -LiteralPath $dll -PathType Leaf)) { throw "Invalid trial $Name registration." }
+    return $dll
 }

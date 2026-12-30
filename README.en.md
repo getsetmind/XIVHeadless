@@ -2,30 +2,49 @@
 
 [日本語](README.md) · English · [简体中文](README.zh-CN.md)
 
-XIVHeadless runs the Windows FFXIV client without a game window. Open the local map in a browser to see your character and nearby enemies. If you run several clients, select a character to switch between their maps and event histories.
+XIVHeadless runs the Windows version of FFXIV without creating the main game window. Once you enter the world, you can see your position and nearby enemies in a browser. If several clients are running, select a character to switch maps and event histories.
 
-To see the game, open `XIVHeadless Preview` from the Start menu. The preview updates once every five frames. Close or minimize it to stop rendering again.
+**The preview and map are read-only.** You still sign in through the XIVLauncher window. Character selection and movement require a separate tool. The [development guide](docs/windowless.md#dalamudmcpに接続する) explains how to use DalamudMCP with a source build.
 
-The preview is read-only. It doesn’t forward mouse clicks or keystrokes. For character selection and movement, set up [DalamudMCP](docs/windowless.md#dalamudmcpに接続する) separately with the development build.
+## Start on Windows
 
-With the preview closed, the game caps updates at 10 per second while your character is standing idle. Moving or opening the preview lifts the cap. Run `xh.cmd --pid 12345 off` with your game PID to disable automatic pauses until the plugin reloads.
+Use Windows x64 and PowerShell 7. The installer does not support Steam accounts.
+Download `XIVHeadless-Setup.exe` from [Releases](https://github.com/getsetmind/XIVHeadless/releases). Storage options are available starting with v0.1.0-beta.3.
 
-## First launch
+1. Close FFXIV and XIVLauncher. Run `XIVHeadless-Setup.exe`.
+2. Check the preselected option and confirm it.
 
-You’ll need Windows x64, PowerShell 7 and an up-to-date copy of FFXIV. The packaged build doesn’t support Steam accounts.
+   | What setup finds | Default behavior |
+   | --- | --- |
+   | An existing FFXIV installation | Share its data. You can also make a separate compact copy. |
+   | No game detected | Install compact from scratch (experimental). If FFXIV is elsewhere, choose its folder instead. |
+   | An existing XIVHeadless profile | Keep its storage mode and settings when updating. |
 
-1. Close FFXIV and your usual launcher. Run `XIVHeadless-Setup.exe` from [Releases](https://github.com/getsetmind/XIVHeadless/releases). If prompted, select the folder containing `boot` and `game`.
-2. Open `XIVHeadless` from the Start menu, choose a mode and sign in through XIVLauncher. The default **Switchable** mode lets you open the preview at any time.
-3. Start `XIVHeadless Observe` and [open the map](http://127.0.0.1:17351/). Use the language menu in the upper right to change the display language.
+3. Open `XIVHeadless` from the Start menu and sign in manually through XIVLauncher. With shared data, choose **Switchable** to use `XIVHeadless Preview`. It updates every fifth frame.
+4. Open `XIVHeadless Observe` and [view the map](http://127.0.0.1:17351/) on the same PC. Terrain requires a [local vnavmesh cache](docs/observer.md#現在地を確認する).
 
-If you never need a preview, choose **Headless only** in XIVHeadless before signing in. Changing modes requires restarting the game.
+Closing or minimizing the preview stops frame transfers. Both display modes can limit game updates to 10 per second [while idle](docs/windowless.md#ヘッドレス起動とプレビュー).
 
-## Launcher and updates
+**Compact is headless only and requires NTFS.** Use sharing if you want the preview or plan to keep FFXIV on this PC. Our compact copy required about 92 GiB free to start and used 66.42 GiB when complete.
 
-Setup uses an existing compatible [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher). Otherwise it downloads the upstream source and builds it locally. This can take several minutes and requires internet access. Without .NET 10 SDK, setup downloads a temporary SDK (about 290 MiB). The dedicated profile lives under `%LOCALAPPDATA%\XIVHeadless\Desktop`.
+For a fresh install, choose additional temporary storage for the patch files. Sign in to the one-time launcher and approve the download. We tested this route with synthetic patches. Live downloads and world entry using this route remain unverified. [Setup details](docs/windowless.md#初回セットアップ)
 
-**Cancel any update or repair prompt in the dedicated launcher.** The client shares `movie` and `sqpack` with your regular installation. Update FFXIV through your usual launcher, then recreate the dedicated environment.
+## After a game update
 
-Documentation in Japanese · [Map and CLI](docs/observer.md) · [Build instructions](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Measurements](docs/results.md)
+**Cancel update or repair prompts during normal launches.** Shared `sqpack` and `movie` files also belong to your regular game. Patching compact files in place invalidates the installation record.
 
-The independent XIVHeadless code uses the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY.md).
+Update the regular game if you have one, then close it and all XIVHeadless tools. Rename `%LOCALAPPDATA%\XIVHeadless\Desktop\Windowless` to an unused backup name and run setup again. Keep the backup until you have checked the [new profile](docs/windowless.md#ゲームを更新した後の再設定). To update just XIVHeadless, leave the profile in place and run the new installer.
+
+## Testing on Mac
+
+Download the Apple Silicon test build, `XIVHeadless-macOS.zip`, from [Releases](https://github.com/getsetmind/XIVHeadless/releases) or [build it on Windows](CONTRIBUTING.md#mac用の検証版を作る). You’ll need XIV on Mac and an up-to-date game on the same APFS volume as the dedicated clone. Game launch and world entry on a physical Mac remain unverified.
+
+In the extracted `XIVHeadless` folder, run `./XIVHeadless.command check` and then `./XIVHeadless.command prepare`. Start with `./XIVHeadless.command switchable` or `./XIVHeadless.command fixed`. In a second terminal, run `./XIVHeadless.command verify` to check the game.
+
+## Documentation in Japanese
+
+- [Windows setup](docs/windowless.md) / [Mac setup](docs/macos.md) / [Map and CLI](docs/observer.md)
+- [Build and test](CONTRIBUTING.md) / [Architecture](docs/architecture.md) / [Measurements](docs/results.md)
+- [Create or resume a compact copy](docs/compact.md) / [Planned work](TODO.md)
+
+[MIT](LICENSE) · [Download launcher changes under GPLv3](platform/windows/Download/COPYING) · [Third-party notices](THIRD_PARTY.md)

@@ -15,8 +15,14 @@ if (!$Trial) { $Trial = $installation.Trial ?? "$env:LOCALAPPDATA\XIVHeadless\Wi
 $Trial = (Resolve-Path -LiteralPath $Trial).Path
 $meta = Get-Content -LiteralPath "$Trial/trial.json" -Raw | ConvertFrom-Json
 if (!$meta.Windowless) { throw 'Windowless profile required.' }
+if ($meta.Compact) {
+    if ($Mode -ne 'launcher' -or ($Display -and $Display -ne 'fixed')) {
+        throw 'Compact trials require fixed headless mode.'
+    }
+    $Display = 'fixed'
+}
 $viewer = "$PSScriptRoot/../artifacts/SurfaceTrial/Preview/XIVHeadless.Preview.exe"
-if (!(Test-Path -LiteralPath $viewer)) {throw 'Build the preview with build/Build-Windowless.ps1 first.'}
+if (!$meta.Compact -and !(Test-Path -LiteralPath $viewer)) {throw 'Build the preview with build/Build-Windowless.ps1 first.'}
 if ($Mode -eq 'preview') {
     if ($ValidateOnly) {return}
     $game = @(Get-Process -Name ffxiv_dx11 -ErrorAction SilentlyContinue | Where-Object Path -eq "$Trial\Client\game\ffxiv_dx11.exe")
@@ -24,14 +30,13 @@ if ($Mode -eq 'preview') {
     & $viewer $game[0].Id
     exit $LASTEXITCODE
 }
-if (!$ValidateOnly) {
-    if (Get-Process -Name ffxiv_dx11,XIVLauncher -ErrorAction SilentlyContinue) {throw (Get-XhText 'ゲームとランチャーを終了してから実行してください。' "Close the game and launcher first." "请先关闭游戏和启动器。")}
-    if (!$Display) {
-        $Display = Select-DisplayMode (Get-DisplayMode $Trial)
+if (!$Display) {
+    $Display = Get-DisplayMode $Trial
+    if (!$ValidateOnly) {
+        if (Get-Process -Name ffxiv_dx11,XIVLauncher -ErrorAction SilentlyContinue) {throw (Get-XhText 'ゲームとランチャーを終了してから実行してください。' "Close the game and launcher first." "请先关闭游戏和启动器。")}
+        $Display = Select-DisplayMode $Display
         if (!$Display) {return}
     }
-    & "$PSScriptRoot/Update-TrialRenderer.ps1" -Trial $Trial
 }
-if (!$Display) { $Display = Get-DisplayMode $Trial }
-& "$PSScriptRoot/Start-Trial.ps1" -Mode Warp -Trial $Trial -Display $Display -ValidateOnly:$ValidateOnly -InstalledLauncher:([bool]$installation.UseInstalledLauncher)
+& "$PSScriptRoot/Start-Trial.ps1" -Mode Warp -Trial $Trial -Display $Display -UpdateRenderer -ValidateOnly:$ValidateOnly -InstalledLauncher:([bool]$installation.UseInstalledLauncher)
 if (!$ValidateOnly) { Set-Content -LiteralPath "$Trial/display-mode.txt" -Value $Display -Encoding utf8NoBOM }

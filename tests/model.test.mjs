@@ -215,8 +215,9 @@ test('only BattleNpc with an explicit hostile flag counts as an enemy', () => {
     { ...enemy, kind: 'EventNpc' },
   ]
   assert.deepEqual(nearby.filter(isEnemy), [enemy])
-  assert.equal(nearbyItems({ nearby }, '戦闘', 'BattleNpc').length, 3)
-  assert.equal(nearbyItems({ nearby }, 'wolf', 'EventNpc').length, 1)
+  assert.equal(nearbyItems(nearby, '  '), nearby)
+  assert.equal(nearbyItems(nearby, '戦闘', 'BattleNpc').length, 3)
+  assert.equal(nearbyItems(nearby, 'wolf', 'EventNpc').length, 1)
   assert.match(battleDetails(enemy), /HP 21%.*自分を対象.*1.5秒/)
   assert.equal(relativeHeight({ position: point() }, enemy), '6.0 y 上')
 })
@@ -229,8 +230,9 @@ test('search addon metadata by name or exact ID and avoid false alerts for shops
     dialogs: [{ addon: 'Shop' }],
   }
   assert.equal(attention(s), '')
-  assert.equal(visibleAddons(s, 'YES')[0].id, 13)
-  assert.equal(visibleAddons(s, '3').length, 1)
+  assert.equal(visibleAddons(s.addons, ''), s.addons)
+  assert.equal(visibleAddons(s.addons, 'YES')[0].id, 13)
+  assert.equal(visibleAddons(s.addons, '3').length, 1)
   s.dialogs.push({ addon: 'SelectYesno' })
   assert.equal(attention(s), '確認待ち')
   assert.equal(attention({ player: { hp: 29, maxHp: 100 } }), 'HP低下')

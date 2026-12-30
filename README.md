@@ -2,32 +2,60 @@
 
 日本語 · [English](README.en.md) · [简体中文](README.zh-CN.md)
 
-Windows版のFFXIVを、ゲームウィンドウを作らずに起動します。ログイン後はブラウザーの地図でキャラクターの位置や周囲の敵を確認できます。複数起動しているときは、キャラクターを選ぶと地図と履歴が切り替わります。
+FFXIV の Windows 版を、ゲームのメインウィンドウを作らずに起動します。
+ワールドに入ると、ブラウザーで現在地や周囲の敵を確認できます。
+複数のクライアントが動いていれば、キャラクターごとに地図と履歴を切り替えられます。
 
-ゲーム画面が必要なときだけ、スタートメニューから `XIVHeadless Preview` を開きます。5フレームに1回の更新で、閉じるか最小化すると描画が止まります。
+**プレビューと地図は閲覧専用です。**
+Windows では XIVLauncher の画面でログインします。
+その先のキャラクター選択や移動には別の操作手段が必要です。
+[開発版で DalamudMCP を使う手順](docs/windowless.md#dalamudmcpに接続する)があります。
 
-プレビューは見るだけです。マウスやキー入力はゲームに届きません。キャラクター選択や移動には、開発版で [DalamudMCP](docs/windowless.md#dalamudmcpに接続する) を別途設定してください。
+## Windows で起動する
 
-プレビューを閉じて通常状態のキャラクターが静止していると、ゲームの更新は毎秒10回までに制限されます。
-移動を始めるかプレビューを開くと制限が外れます。
-[自動休止の条件と解除方法](docs/windowless.md#ヘッドレス起動とプレビュー)も参照してください。
+Windows x64 と PowerShell 7 が必要です。Steam アカウントには対応していません。
+[Releases](https://github.com/getsetmind/XIVHeadless/releases) から `XIVHeadless-Setup.exe` をダウンロードしてください。保存方法は v0.1.0-beta.3 以降で選べます。
 
-## 初回起動
+1. ゲームとランチャーを閉じて `XIVHeadless-Setup.exe` を実行します。
+2. 初回は、セットアップが選んだ保存方法を確認します。別の方法を選ぶこともできます。
 
-Windows x64、PowerShell 7、更新済みのFFXIVが必要です。配布版はSteamアカウントに対応していません。
+   | この PC の状態 | 既定の動作 |
+   | --- | --- |
+   | 通常版がある | 大きなゲームデータを共有。独立した軽量版も選べます |
+   | 通常版が見つからない | 軽量版を新規インストール（実験版）。通常版の場所を手動で指定することもできます |
+   | XIVHeadless が導入済み | 現在の保存方法とプロファイルを引き継いで更新 |
 
-1. 普段のゲームとランチャーを終了し、[Releases](https://github.com/getsetmind/XIVHeadless/releases) から `XIVHeadless-Setup.exe` をダウンロードして実行します。場所を聞かれたら、`boot` と `game` が入ったフォルダーを選びます。
-2. スタートメニューの `XIVHeadless` で「切替モード」を選び、XIVLauncherで手動ログインします。
-3. `XIVHeadless Observe` を起動して、ブラウザーで [地図を開きます](http://127.0.0.1:17351/)。画面右上で表示言語を選べます。
+3. スタートメニューの `XIVHeadless` を開き、XIVLauncher で手動ログインします。
+   共有した場合は起動時に「切替モード」を選ぶと、`XIVHeadless Preview` で5フレームに1回、映像を確認できます。
+4. `XIVHeadless Observe` を起動し、同じ PC で[観測画面](http://127.0.0.1:17351/)を開きます。
+   地形を描くには [vnavmesh のキャッシュ](docs/observer.md#現在地を確認する)が必要です。
 
-プレビューが不要なら「完全ヘッドレス」を選びます。次回は前回のモードが選択されています。モードの変更はゲームの起動前に行います。
+プレビューを閉じるか最小化すると、映像の転送が止まります。どちらの起動モードでも、[待機中の条件](docs/windowless.md#ヘッドレス起動とプレビュー)を満たすとゲームの更新を毎秒10回までに抑えます。
 
-## ランチャーと更新
+**軽量版は完全ヘッドレス専用で、保存先には NTFS が必要です。** プレビューを使う場合や、同じ PC に通常版を残す場合は共有がおすすめです。
+通常版から作ったときは事前に約 92 GiB の空きが必要で、完成後は 66.42 GiB を使いました。
 
-対応する [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher) がインストール済みならそのまま使います。未導入または未対応の場合は、本家のソースをダウンロードしてPC上でビルドします。初回は数分かかります。.NET 10 SDK がない場合は一時的に約290 MiBのSDKも取得します。専用環境は `%LOCALAPPDATA%\XIVHeadless\Desktop` に作成します。
+新規インストールでは、別途パッチの一時保存先を選び、取得用の XIVLauncher で手動ログインしてダウンロードを承認します。
+テスト用パッチで作成と起動前検査を確認しました。実際の配信サーバーからの取得とワールド入場は未確認です。
+詳しくは[初回セットアップ](docs/windowless.md#初回セットアップ)をご覧ください。
 
-**専用版で更新や修復を求められたらキャンセルしてください。** `movie` と `sqpack` は普段のFFXIVと共有しています。ゲーム本体は普段の環境で更新し、その後に専用環境を作り直してください。
+## ゲームを更新するとき
 
-[地図とCLI](docs/observer.md) · [ビルド手順](CONTRIBUTING.md) · [設計](docs/architecture.md) · [実機での測定結果](docs/results.md)
+**普段の起動時に専用ランチャーが更新や修復を求めたら、キャンセルしてください。**
+共有中の `sqpack` と `movie` への変更は通常版にも反映されます。
+軽量版をそのまま更新すると、作成時の記録とファイルが一致しなくなります。
+保存方法に応じて[専用環境を作り直します](docs/windowless.md#ゲームを更新した後の再設定)。
 
-[MIT License](LICENSE) · [外部ライブラリのライセンス](THIRD_PARTY.md)
+## Mac で試す
+
+[Releases](https://github.com/getsetmind/XIVHeadless/releases) の `XIVHeadless-macOS.zip` は Apple Silicon 向けの検証版です。
+XIV on Mac と更新済みの FFXIV を用意し、[Mac の手順](docs/macos.md)に沿って同じ APFS ボリュームに専用のクローンを作ります。
+Mac 実機での起動とワールド入場は未確認です。[ソースからビルドする手順](CONTRIBUTING.md#mac用の検証版を作る)もあります。
+
+## 関連資料
+
+- [Windows のセットアップと起動](docs/windowless.md) / [観測画面と CLI](docs/observer.md)
+- [開発とテスト](CONTRIBUTING.md) / [設計](docs/architecture.md) / [測定結果](docs/results.md)
+- [ゲームデータの軽量コピーと再開](docs/compact.md) / [今後の作業](TODO.md)
+
+[MIT](LICENSE) · [初回取得用のランチャー変更は GPLv3](platform/windows/Download/COPYING) · [外部ライブラリ](THIRD_PARTY.md)
