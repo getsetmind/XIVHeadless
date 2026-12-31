@@ -5,8 +5,8 @@ English · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 XIVHeadless runs the Windows client for Final Fantasy XIV (FFXIV) without opening the main game window.
 You still sign in through XIVLauncher. Once you enter the world, you can see your position and nearby enemies on a map in your browser.
 
-On Windows, we recommend running [DalamudMCP](https://github.com/getsetmind/DalamudMCP) alongside XIVHeadless.
-The map and preview are read-only. To select a character or talk to an NPC, [load DalamudMCP in the same profile](#using-dalamudmcp-on-windows) as XIVHeadless.
+The map and preview are read-only. On Windows, we recommend running [DalamudMCP](https://github.com/getsetmind/DalamudMCP) alongside XIVHeadless to select your character and talk to NPCs.
+The Windows installer doesn't include the plugin. Our [DalamudMCP setup guide](#using-dalamudmcp-on-windows) uses a source build of XIVHeadless.
 
 ## Start on Windows
 
@@ -36,11 +36,13 @@ We tested [this installation method](docs/windowless.md#通常版がない場合
 
 ## Using DalamudMCP on Windows
 
-XIVHeadless uses its own Dalamud profile. The Windows installer doesn't include DalamudMCP or load it from your regular FFXIV profile.
+XIVHeadless uses its own Dalamud profile. Plugins from your regular FFXIV installation won't load here.
 
-The following steps use a [source build of XIVHeadless](docs/windowless.md#開発環境での再現).
-Extract `latest.zip` from [DalamudMCP releases](https://github.com/getsetmind/DalamudMCP/releases) and keep the `server` folder next to `DalamudMCP.dll`.
-At the profile creation step, run this command from the XIVHeadless repository with the path to your DLL.
+Follow the [Windows build instructions (in Japanese)](docs/windowless.md#開発環境での再現) through `Build-SurfaceLauncher.ps1`.
+Download `latest.zip` from [DalamudMCP releases](https://github.com/getsetmind/DalamudMCP/releases) and extract it. Keep the `server` folder next to `DalamudMCP.dll`.
+
+Replace the `New-Trial.ps1` command in the build instructions with the one below. Run it from the repository root with the path to your DLL.
+If `%LOCALAPPDATA%\XIVHeadless\Windowless` already exists, the script stops without changing that profile.
 
 ```powershell
 ./tools/New-Trial.ps1 -Windowless -McpDll "C:\Plugins\DalamudMCP\DalamudMCP.dll"
@@ -52,7 +54,8 @@ Start `XIVHeadless.cmd` and sign in. At the title screen, connect your MCP clien
 pwsh -NoProfile -NonInteractive -File "C:\Projects\XIVHeadless\tools\Serve-TrialMcp.ps1"
 ```
 
-Call `get_session_state` to check the connection. DalamudMCP allows reads by default. Enable only the [actions you need](docs/windowless.md#dalamudmcpに接続する).
+Call `get_session_state` to check the connection. DalamudMCP allows reads by default. In the plugin settings, allow only the actions you need.
+The [permission examples](docs/windowless.md#dalamudmcpに接続する) use a development build of DalamudMCP.
 
 If you run several clients, the character picker changes which map and event history you see. [The MCP connection](tools/Serve-TrialMcp.ps1) stays with the original game session.
 
