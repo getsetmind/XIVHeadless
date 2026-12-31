@@ -2,7 +2,7 @@
 
 ## 初回セットアップ
 
-[Windows 版の起動手順](../README.md#windows-で起動する)に従って `XIVHeadless-Setup.exe` を開きます。
+[Windows 版の起動手順](../README.ja.md#windows-で起動する)に従って `XIVHeadless-Setup.exe` を開きます。
 ゲーム本体と XIVLauncher は同梱していません。
 
 ### 通常版を使っている場合
@@ -99,13 +99,30 @@ XIVHeadlessは画面への出力先を持たないDXGIスワップチェーン�
 
 ## DalamudMCPに接続する
 
-XIVHeadlessは描画と観測を担当します。切替モードの実機テストでは、専用プロファイルのDalamudMCPで汎用Addon操作を組み合わせました。
+キャラクターを選んだり、NPC に話しかけたりするには、[DalamudMCP](https://github.com/getsetmind/DalamudMCP) を XIVHeadless と同じプロファイルで使います。
+通常版の FFXIV にインストールしたプラグインは、XIVHeadless の専用プロファイルには引き継がれません。
 
-以下は開発版での接続手順です。セットアップ版には DalamudMCP や接続用スクリプトを同梱していません。開発版の手順を実行してもセットアップ版には登録されません。
+以下は [XIVHeadless をソースからビルド](#開発環境での再現)して新しいプロファイルを作る場合の手順です。
+セットアップ版には DalamudMCP や接続用スクリプトを同梱していません。
+この手順でセットアップ版の設定が変わることもありません。
 
-1. 新規環境の作成時に `./tools/New-Trial.ps1 -Windowless -McpDll <DalamudMCP.dllのパス>` を指定します。徒歩移動も試す場合は `-ExtraPlugin <vnavmesh.dllのパス>` で依存ファイルが揃った開発用プラグインを追加できます。既存の環境は作り直しません。
-2. 専用のDalamudMCPで必要な操作だけを許可します。対応版の `examples/local-session-profile.json` は、操作を下表の範囲に限定した設定例です。ゲームとランチャーを閉じた状態で、新規プロファイルの `Profile/pluginConfigs/DalamudMCP.json` に配置します。既存の設定がある場合は上書きせず、必要な権限だけを設定してください。
-3. `XIVHeadless.cmd` で起動し、XIVLauncherで手動認証します。タイトル画面から下記のstdioサーバーに接続できます。
+1. [DalamudMCP のリリース](https://github.com/getsetmind/DalamudMCP/releases)から `latest.zip` をダウンロードして展開します。
+   `DalamudMCP.dll` と同じ場所に `server` フォルダーを残してください。
+2. 開発環境を作成する手順の `New-Trial.ps1` に `-McpDll` を追加し、展開した DLL を指定します。
+   徒歩での移動も試す場合は、依存ファイルが揃った vnavmesh を `-ExtraPlugin` で追加します。
+
+   ```powershell
+   ./tools/New-Trial.ps1 -Windowless -McpDll "C:\Plugins\DalamudMCP\DalamudMCP.dll"
+   ```
+
+3. `XIVHeadless.cmd` を開き、XIVLauncher で手動ログインします。
+   タイトル画面で [MCP クライアントを接続](#stdioの起動設定)し、`get_session_state` でゲームの状態を確認します。
+   観測画面でキャラクターを切り替えても、MCP の接続先は変わりません。
+
+読み取り以外の操作は、DalamudMCP で必要なものだけを許可してください。
+下表の権限名と[設定例](https://github.com/getsetmind/DalamudMCP/blob/96fd77e07ea4633cf8457db3e8b2e20602c68468/examples/local-session-profile.json)は、操作ごとに権限を設定できる DalamudMCP の開発版に対応しています。
+この設定例を使う場合は、ゲームとランチャーを閉じ、新しい専用プロファイルの `Profile/pluginConfigs/DalamudMCP.json` に配置します。
+既存の設定は上書きしないでください。
 
 | 目的 | MCPツール | 許可する権限 |
 | --- | --- | --- |

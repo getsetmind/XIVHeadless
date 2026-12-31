@@ -1,61 +1,92 @@
 # XIVHeadless
 
-日本語 · [English](README.en.md) · [简体中文](README.zh-CN.md)
+English · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-FFXIV の Windows 版を、ゲームのメインウィンドウを作らずに起動します。
-ワールドに入ると、ブラウザーで現在地や周囲の敵を確認できます。
-複数のクライアントが動いていれば、キャラクターごとに地図と履歴を切り替えられます。
+XIVHeadless runs the Windows client for Final Fantasy XIV (FFXIV) without opening the main game window.
+You still sign in through XIVLauncher. Once you enter the world, you can see your position and nearby enemies on a map in your browser.
 
-**プレビューと地図は閲覧専用です。**
-Windows では XIVLauncher の画面でログインします。
-その先のキャラクター選択や移動には別の操作手段が必要です。
-[開発版で DalamudMCP を使う手順](docs/windowless.md#dalamudmcpに接続する)があります。
+On Windows, we recommend running [DalamudMCP](https://github.com/getsetmind/DalamudMCP) alongside XIVHeadless.
+The map and preview are read-only. To select a character or talk to an NPC, [load DalamudMCP in the same profile](#using-dalamudmcp-on-windows) as XIVHeadless.
 
-## Windows で起動する
+## Start on Windows
 
-Windows x64 と PowerShell 7 が必要です。Steam アカウントには対応していません。
-[Releases](https://github.com/getsetmind/XIVHeadless/releases) から `XIVHeadless-Setup.exe` をダウンロードしてください。保存方法は v0.1.0-beta.3 以降で選べます。
+You'll need Windows x64 and PowerShell 7. The installer doesn't support Steam accounts.
+Download [`XIVHeadless-Setup.exe`](https://github.com/getsetmind/XIVHeadless/releases), close FFXIV and XIVLauncher, then run the installer.
 
-1. ゲームとランチャーを閉じて `XIVHeadless-Setup.exe` を実行します。
-2. 初回は、セットアップが選んだ保存方法を確認します。別の方法を選ぶこともできます。
+| What setup finds | Default storage choice |
+| --- | --- |
+| FFXIV is installed | Share the existing game data. You can also make a separate compact copy. |
+| Setup can't find FFXIV | Install a compact copy from scratch (experimental). If FFXIV is elsewhere, select the folder that contains `boot` and `game`. |
+| You're updating XIVHeadless | Keep your profile and storage settings. |
 
-   | この PC の状態 | 既定の動作 |
-   | --- | --- |
-   | 通常版がある | 大きなゲームデータを共有。独立した軽量版も選べます |
-   | 通常版が見つからない | 軽量版を新規インストール（実験版）。通常版の場所を手動で指定することもできます |
-   | XIVHeadless が導入済み | 現在の保存方法とプロファイルを引き継いで更新 |
+If you also play FFXIV normally, choose **Share existing game data**. You avoid a second copy and can use the preview.
 
-3. スタートメニューの `XIVHeadless` を開き、XIVLauncher で手動ログインします。
-   共有した場合は起動時に「切替モード」を選ぶと、`XIVHeadless Preview` で5フレームに1回、映像を確認できます。
-4. `XIVHeadless Observe` を起動し、同じ PC で[観測画面](http://127.0.0.1:17351/)を開きます。
-   地形を描くには [vnavmesh のキャッシュ](docs/observer.md#現在地を確認する)が必要です。
+1. Open `XIVHeadless` from the Start menu. With shared data, choose **Switchable** for a preview or **Headless only** to run without one. Sign in through XIVLauncher.
+2. Start `XIVHeadless Observe` and open [the map](http://127.0.0.1:17351/) on the same PC. To see terrain, you'll need a [local vnavmesh cache](docs/observer.md#現在地を確認する).
+3. In Switchable mode, open `XIVHeadless Preview` to see every fifth frame. Close or minimize the preview to stop sending frames.
 
-プレビューを閉じるか最小化すると、映像の転送が止まります。どちらの起動モードでも、[待機中の条件](docs/windowless.md#ヘッドレス起動とプレビュー)を満たすとゲームの更新を毎秒10回までに抑えます。
+Both modes can limit game updates to 10 per second [while idle](docs/windowless.md#ヘッドレス起動とプレビュー).
 
-**軽量版は完全ヘッドレス専用で、保存先には NTFS が必要です。** プレビューを使う場合や、同じ PC に通常版を残す場合は共有がおすすめです。
-通常版から作ったときは事前に約 92 GiB の空きが必要で、完成後は 66.42 GiB を使いました。
+### Compact storage
 
-新規インストールでは、別途パッチの一時保存先を選び、取得用の XIVLauncher で手動ログインしてダウンロードを承認します。
-テスト用パッチで作成と起動前検査を確認しました。実際の配信サーバーからの取得とワールド入場は未確認です。
-詳しくは[初回セットアップ](docs/windowless.md#初回セットアップ)をご覧ください。
+Compact copies require NTFS and don't support the preview. In [our test](docs/compact.md#ディスク使用量), creating one from an existing installation required about 92 GiB of free space. The finished game data used 66.42 GiB.
 
-## ゲームを更新するとき
+A fresh install also needs temporary space for the patches. Choose a location, sign in to the download launcher and approve the initial download.
+We tested [this installation method](docs/windowless.md#通常版がない場合) with synthetic patches. We haven't yet downloaded live patches or entered the world with a client installed this way.
 
-**普段の起動時に専用ランチャーが更新や修復を求めたら、キャンセルしてください。**
-共有中の `sqpack` と `movie` への変更は通常版にも反映されます。
-軽量版をそのまま更新すると、作成時の記録とファイルが一致しなくなります。
-保存方法に応じて[専用環境を作り直します](docs/windowless.md#ゲームを更新した後の再設定)。
+## Using DalamudMCP on Windows
 
-## Mac で試す
+XIVHeadless uses its own Dalamud profile. The Windows installer doesn't include DalamudMCP or load it from your regular FFXIV profile.
 
-[Releases](https://github.com/getsetmind/XIVHeadless/releases) の `XIVHeadless-macOS.zip` は Apple Silicon 向けの検証版です。
-XIV on Mac と更新済みの FFXIV を用意し、[Mac の手順](docs/macos.md)に沿って同じ APFS ボリュームに専用のクローンを作ります。
-Mac 実機での起動とワールド入場は未確認です。[ソースからビルドする手順](CONTRIBUTING.md#mac用の検証版を作る)もあります。
+The following steps use a [source build of XIVHeadless](docs/windowless.md#開発環境での再現).
+Extract `latest.zip` from [DalamudMCP releases](https://github.com/getsetmind/DalamudMCP/releases) and keep the `server` folder next to `DalamudMCP.dll`.
+At the profile creation step, run this command from the XIVHeadless repository with the path to your DLL.
 
-## 関連資料
+```powershell
+./tools/New-Trial.ps1 -Windowless -McpDll "C:\Plugins\DalamudMCP\DalamudMCP.dll"
+```
 
-- [Windows のセットアップと起動](docs/windowless.md) / [観測画面と CLI](docs/observer.md)
-- [開発とテスト](CONTRIBUTING.md) / [設計](docs/architecture.md) / [測定結果](docs/results.md)
-- [ゲームデータの軽量コピーと再開](docs/compact.md) / [今後の作業](TODO.md)
+Start `XIVHeadless.cmd` and sign in. At the title screen, connect your MCP client to the game. Use this command for the client's stdio server, adjusting the path to your checkout.
 
-[MIT](LICENSE) · [初回取得用のランチャー変更は GPLv3](platform/windows/Download/COPYING) · [外部ライブラリ](THIRD_PARTY.md)
+```powershell
+pwsh -NoProfile -NonInteractive -File "C:\Projects\XIVHeadless\tools\Serve-TrialMcp.ps1"
+```
+
+Call `get_session_state` to check the connection. DalamudMCP allows reads by default. Enable only the [actions you need](docs/windowless.md#dalamudmcpに接続する).
+
+If you run several clients, the character picker changes which map and event history you see. [The MCP connection](tools/Serve-TrialMcp.ps1) stays with the original game session.
+
+## After a game update
+
+**Cancel any request to update or repair FFXIV when you launch it through XIVHeadless.**
+Changes to shared `sqpack` and `movie` files affect your regular installation. Patching a compact copy in place breaks its startup checks.
+
+1. Close the game and all XIVHeadless tools. If you have a regular installation, update it through your usual launcher and close the launcher.
+2. Open `%LOCALAPPDATA%\XIVHeadless\Desktop` and rename `Windowless` to an unused name such as `Windowless-backup`.
+3. Run setup again. Keep the backup until you've checked the [new profile](docs/windowless.md#ゲームを更新した後の再設定).
+
+If you're only updating XIVHeadless, leave `Windowless` in place and run the new installer.
+
+## Testing on Mac
+
+Download [`XIVHeadless-macOS.zip`](https://github.com/getsetmind/XIVHeadless/releases) for Apple Silicon or [build it on Windows](CONTRIBUTING.md#mac用の検証版を作る).
+You'll need XIV on Mac and an up-to-date game. Keep the clone on the same APFS volume as the original.
+We haven't verified game launch or world entry on a physical Mac.
+
+In the extracted `XIVHeadless` folder, run these commands in Terminal.
+
+```sh
+./XIVHeadless.command check
+./XIVHeadless.command prepare
+./XIVHeadless.command switchable
+```
+
+Use `fixed` in place of `switchable` if you don't need the preview. In a second terminal, run `./XIVHeadless.command verify` from the same folder.
+
+## Documentation in Japanese
+
+- [Windows setup](docs/windowless.md) / [Mac setup](docs/macos.md) / [Map and CLI](docs/observer.md)
+- [Build and test](CONTRIBUTING.md) / [Architecture](docs/architecture.md) / [Measurements](docs/results.md)
+- [Create or resume a compact copy](docs/compact.md) / [Planned work](TODO.md)
+
+[MIT](LICENSE) · [Download launcher changes under GPLv3](platform/windows/Download/COPYING) · [Third-party notices](THIRD_PARTY.md)
